@@ -1,14 +1,18 @@
 import * as T from 'three'
 import { microphone, smallObjects } from './accessories'
 import { coaster, coffeeHeight, coffeeMug } from './coffee'
-import { miniatures } from './miniatures'
+import { gameCase } from './disc'
+import { secretDrawer } from './drawer'
+import { hardwareParts } from './hardware'
+import { busPosition, busYaw, miniatures } from './miniatures'
 import { black, group, lit, Model, shell, solid, white } from './model'
 import { plate, print, rounded, sheet } from './parts'
 import { pavilion } from './pavilion'
 import { keyboard } from './peripherals'
-import { consoleAndPad } from './playstation'
+import { consoleAndPad, consolePosition, consoleYaw } from './playstation'
+import { reflectDisplay } from './reflections'
 import { digitalClock, display } from './shelf'
-import { editor, landscape, surface } from './textures'
+import { editor, landscape, paint, surface } from './textures'
 
 function phoneStand(m: Model) {
   const phone = group(m.root, 30, 0, -1.7, -0.14)
@@ -69,6 +73,11 @@ function phoneStand(m: Model) {
     m.box(front, grip, x, -3.703, 0.823, 1.39, 0.16, 1.29, 0.073)
     m.mesh(front, plate(1.38, 0.79, 0.124, 0.091, 0.031), grip, x, -3.245, 1.493)
   }
+  // The phone's lower edge rests on the padded hooks, its back against the grips.
+  return {
+    position: front.localToWorld(new T.Vector3(0, 4.337, 0.717)),
+    quaternion: front.getWorldQuaternion(new T.Quaternion()),
+  }
 }
 
 function furniture(m: Model, ink?: T.Texture) {
@@ -117,8 +126,10 @@ function furniture(m: Model, ink?: T.Texture) {
   m.box(p, wood, 0, -2.36, 0, 160, 4.72, 80, 0.48)
   m.box(p, shell, 0, -38, -36, 156, 72, 3, 0.4)
   m.box(p, '#343144', 76, -40, 0, 3.8, 72, 77, 0.36)
-  m.box(p, black, -58, -40, 0, 39, 72, 74, 0.5)
-  for (let i = 0; i < 4; i++)
+  // Leave the upper bay hollow for the sliding tray.
+  m.box(p, black, -58, -49.6, 0, 39, 52.8, 74, 0.5)
+  for (const x of [-76.9, -39.1]) m.box(p, black, x, -13.6, 0, 1.2, 19.2, 74, 0.18)
+  for (let i = 1; i < 4; i++)
     m.box(p, shell, -58, -14.5 - i * 17.6, 37, 38.8, 16.75, 2, 0.37)
   m.box(p, wood, -3, 12, -27, 106, 2, 23, 0.32)
   for (const x of [-46.65, 44])
@@ -143,14 +154,14 @@ function furniture(m: Model, ink?: T.Texture) {
   const green = lit('#97ffa1')
   for (let i = 0; i < 5; i++) m.ball(router, green, -2 + i, 1.67, 6.51, 0.18)
   for (const s of [-1, 1]) m.rod(router, white, [s * 7, 1, -6], [s * 9, 10, -10], 0.36)
-  phoneStand(m)
-  return { clock, wall }
+  return { clock, wall, wood, dock: phoneStand(m) }
 }
 
 function displays(m: Model) {
-  const screen = lit('#fff', landscape())
+  const wallpaper = landscape()
+  const screen = lit('#fff', wallpaper.texture)
   const code = lit('#fff', editor())
-  display(m, screen)
+  const drivers = display(m, screen)
   const laptop = group(m.root, 54, 0, 5, -0.51)
   laptop.name = 'laptop'
   const aluminum = solid('#d8d8dd', 0.29, 0.43)
@@ -186,96 +197,60 @@ function displays(m: Model) {
     m.box(base, trim, 0, -0.8, 9.3 * s, 25.61, 0.14, 3.65, 0.067)
     m.mesh(base, plate(3.84, 1.63, 0.43, 0.36, 0.076), aluminum, x, -0.37, 12.12)
   }
-  pavilion(m, laptop, base, code)
-  return { screen, code, wallpaper: screen.map, editorMap: code.map }
+  pavilion(m, base, code)
+  return {
+    screen,
+    code,
+    drivers,
+    wallpaper,
+    editorMap: code.map,
+  }
 }
 
-function lamp(m: Model) {
-  const p = group(m.root, 73, 4, -30)
+function lamp(m: Model, fixture: T.Group) {
+  const p = group(m.root, 68, 0, -31.6)
+  // Match the previous lamp height so the bulb clears the raised laptop.
+  p.scale.setScalar(1.26)
   p.name = 'lamp'
-  m.mesh(
-    p,
-    plate(13.45, 17, 1.5, 1.92, 0.17),
-    solid('#ffd28d', 0.54, 0, surface('wood')),
-    0,
-    -3,
-    0,
-  ).rotation.x = -1.57
-  m.wire(
-    p,
-    black,
-    [
-      [0, -3, -7],
-      [-2, -3.7, -9],
-      [-10, -3.71, -10],
-      [-15, -8, -12],
-    ],
-    0.145,
-  )
-  m.cylinder(p, black, 0, -2, -5, 1.54, 0.48)
-  m.wire(
-    p,
-    black,
-    [
-      [0, -2, -5],
-      [0, 30, -5],
-      [0, 51, -5],
-      [-0.64, 54, -4.76],
-      [-3, 54.86, -4],
-      [-8, 54.86, -2],
-      [-10, 54, -1],
-      [-10.6, 51, 0],
-      [-10.6, 48, 0],
-    ],
-    0.443,
-  )
-  m.cylinder(p, black, -10.6, 47, 0, 2.68, 6.4)
   const bulb = solid('#ffddb1', 0.22, 0.14)
   bulb.emissive.set('#ffaf3c')
   bulb.transparent = true
   bulb.opacity = 0.18
   bulb.depthWrite = false
   bulb.side = T.DoubleSide
-  const profile = [
-    [0, 0],
-    [0.5, 0.19],
-    [1.6, 0.41],
-    [2.67, 1],
-    [3.32, 2],
-    [3.56, 3.3],
-    [3.42, 4.5],
-    [1.87, 10],
-    [1.83, 11],
-    [0, 11],
-  ]
-  m.mesh(
+  for (const { name, geometry, material } of hardwareParts(fixture, 'Lamp')) {
+    m.mesh(p, geometry, name === 'Lamp_Glass' ? bulb : material, 0, 0, 0)
+  }
+  m.wire(
     p,
-    new T.LatheGeometry(
-      new T.SplineCurve(profile.map(([r, y]) => new T.Vector2(r, y))).getPoints(48),
-      40,
-    ),
-    bulb,
-    -10.6,
-    33,
-    0,
+    black,
+    [
+      [5.8, 0.85, -5.8],
+      [5.4, 0.23, -6.4],
+      [-2, 0.17, -6.86],
+      [-9, -5, -9],
+    ],
+    0.145,
   )
+  // The Warehouse bulb is hollow. Fit the working filament to its neck.
+  const glass = group(p, -5.4, 26.64, -0.19)
+  const center = glass.localToWorld(new T.Vector3(0, 3.2, 0))
   const filament = lit('#fffedc')
-  const glass = group(p, -10.6, 33, 0)
-  m.cylinder(glass, '#ad9879', 0, 9.06, 0, 0.26, 4.3)
-  m.cylinder(glass, '#8e775d', 0, 10.43, 0, 1.55, 0.97, 1.18)
-  m.rod(glass, '#a58766', [0, 9, 0], [0, 2.1, 0], 0.052)
+  m.cylinder(glass, '#ad9879', 0, 7.72, 0, 0.26, 2.4)
+  m.cylinder(glass, '#8e775d', 0, 8.19, 0, 1.55, 0.57, 1.18)
+  m.rod(glass, '#a58766', [0, 7.2, 0], [0, 2.1, 0], 0.052)
   m.wire(
     glass,
     filament,
     Array.from({ length: 65 }, (_, i) => {
       const a = (8 * Math.PI * i) / 64,
         r = 1.63 - i * 0.014
-      return [Math.cos(a) * r, 2.4 + i * 0.084, Math.sin(a) * r]
+      return [Math.cos(a) * r, 1.65 + i * 0.072, Math.sin(a) * r]
     }),
     0.082,
   )
-  m.rod(glass, filament, [1.63, 2.4, 0], [0, 2.1, 0], 0.058)
-  m.rod(glass, filament, [0.734, 7.78, 0], [0, 9, 0], 0.048)
+  m.rod(glass, filament, [1.63, 1.65, 0], [0, 2.1, 0], 0.058)
+  m.rod(glass, filament, [0.734, 6.26, 0], [0, 7.2, 0], 0.048)
   const glint = lit('#fff3db')
   glint.transparent = true
   glint.opacity = 0.49
@@ -284,10 +259,10 @@ function lamp(m: Model) {
       glass,
       glint,
       [
-        [s * 2.56, 2.22, 2.18],
-        [s * 2.75, 3.59, 2.29],
-        [s * 2.54, 5.14, 2.06],
-        [s * 1.87, 8.28, 1.48],
+        [s * 2.86, 1.76, 1.92],
+        [s * 3.14, 3.08, 2],
+        [s * 2.72, 4.72, 1.74],
+        [s * 1.76, 6.76, 1.21],
       ],
       s < 0 ? 0.035 : 0.078,
     )
@@ -299,39 +274,123 @@ function lamp(m: Model) {
     opacity: 0.72,
   })
   const sprite = new T.Sprite(bloom)
-  sprite.position.set(62.4, 42, -25.5)
+  sprite.position.copy(center)
+  sprite.position.z += 4.5
   sprite.scale.set(35, 35, 1)
   sprite.raycast = () => {}
-  return { bulb, filament, sprite }
+  return { bulb, filament, sprite, center }
 }
 
-export function workstation(cover?: T.Texture, ink?: T.Texture, atlas?: T.Texture) {
+export function workstation(
+  hardware: T.Group,
+  fixture: T.Group,
+  cover?: T.Texture,
+  ink?: T.Texture,
+  atlas?: T.Texture,
+) {
   const m = new Model()
-  const { clock, wall } = furniture(m, ink)
+  const { clock, wall, wood, dock } = furniture(m, ink)
   const monitors = displays(m)
-  const light = lamp(m)
-  microphone(m)
-  const led = consoleAndPad(m, cover)
+  const light = lamp(m, fixture)
+  const mic = microphone(m)
+  const led = consoleAndPad(m, hardware)
   miniatures(m)
-  keyboard(m)
-  smallObjects(m)
-  coffeeMug(m, atlas)
+  const prepareInput = keyboard(m, hardware)
+  const { lens, attachLid } = smallObjects(m)
+  const reflect = reflectDisplay(wood, lens, monitors.screen)
+  const ripple = coffeeMug(m, atlas)
   m.batch()
+  const cones = monitors.drivers.map((prepare) => prepare())
   // Only test selectable surfaces on pointer moves. Use forgiving targets
   // for the steam and the PS5, including the gaps in the vents and buttons.
   for (const part of m.root.children) {
-    if (!part.name || part.name === 'ps5') part.raycast = () => {}
+    // Keep animated displays and coffee waves out of the cached room.
+    if (
+      part instanceof T.Mesh &&
+      (part.material === clock.led ||
+        part.material === mic.indicator ||
+        part.material === clock.dots ||
+        part.material === monitors.screen ||
+        part.material === monitors.code ||
+        part.material.name === 'espresso')
+    ) {
+      part.layers.set(1)
+      part.castShadow = false
+    }
+    if (!part.name || ['ps5', 'controller', 'plush', 'figure'].includes(part.name))
+      part.raycast = () => {}
     else if (part instanceof T.Mesh) part.geometry.computeBoundingBox()
   }
   const hit = new T.MeshBasicMaterial({ visible: false })
-  const tower = m.box(m.root, hit, -70.57, 20.6, -22, 10, 41.2, 28)
-  tower.rotation.y = 0.206
-  const foot = m.cylinder(m.root, hit, -70.57, 0.61, -22, 7.45, 1.22)
-  foot.scale.z = 1.36
+  const input = prepareInput(hit)
+  // The animated screen lives on layer 1. Share its UVs for picking on layer 0.
+  const panel = m.root.children.find(
+    (part) => part instanceof T.Mesh && part.material === monitors.code,
+  )
+  if (panel instanceof T.Mesh) {
+    const target = new T.Mesh(panel.geometry, hit)
+    target.name = 'directory'
+    m.root.add(target)
+  }
+  const frames = m.root.children.filter((o) => o.name === 'frames')
+  for (const o of frames) o.raycast = () => {}
+  m.box(m.root, hit, -29.44, 14.2, -19.64, 14, 2.4, 6).name = 'glasses'
+  const notes = group(m.root, -36, 0.41, 18, 0.16)
+  m.box(notes, '#e1cc9d', 0, 0.12, 0, 10.6, 0.24, 10.6, 0.07).name = 'notes'
+  m.box(notes, hit, 0, 0.23, 0, 11, 0.5, 11).name = 'notes'
+  const drawer = secretDrawer(m, hit, monitors.wallpaper.texture, wood)
+  const earbuds = attachLid(hit)
+  // A soft footprint on the plaster. Only this overlay redraws with the bass.
+  const spill = lit(
+    '#fe8cc4',
+    paint(512, 352, (ctx) => {
+      ctx.shadowColor = '#fff'
+      ctx.shadowBlur = 68
+      ctx.shadowOffsetX = 512
+      ctx.fillRect(116 - 512, 110, 280, 132)
+    }),
+  )
+  spill.transparent = true
+  spill.blending = T.AdditiveBlending
+  spill.depthWrite = false
+  spill.opacity = 0
+  const halo = m.plane(m.root, spill, -3, 39, -44.86, 128, 88)
+  halo.layers.set(1)
+  halo.raycast = () => {}
+  m.box(m.root, hit, -3, 4.98, -19.2, 22, 9, 2.2).name = 'clock'
+  // The animated liquid sits on the effects layer, outside the picking ray.
+  m.cylinder(
+    m.root,
+    hit,
+    coaster[0],
+    coaster[1] + coffeeHeight,
+    coaster[2],
+    4.15,
+    0.1,
+  ).name = 'coffee'
+  const bus = group(m.root, ...busPosition, busYaw)
+  const busTarget = m.box(bus, hit, 0, 2.64, 0, 11.6, 5.4, 5.1)
+  busTarget.name = 'bus'
+  const game = gameCase(m, cover)
+  const [cx, , cz] = consolePosition
+  const tower = m.box(m.root, hit, cx, 20.6, cz, 10.4, 40.6, 26.1)
+  tower.rotation.y = consoleYaw
+  const foot = m.cylinder(m.root, hit, cx + 1.31, 0.61, cz - 0.27, 7.45, 1.22)
   foot.rotation.y = tower.rotation.y
   const pad = m.box(m.root, hit, -39.7, 2.5, -4.13, 16.4, 5.2, 11.6)
   pad.rotation.y = 0.18
-  tower.name = foot.name = pad.name = 'ps5'
+  tower.name = foot.name = 'insert'
+  pad.name = 'controller'
+  const figure = m.box(m.root, hit, -45.63, 16.5, -18.66, 6, 7.2, 4.3)
+  const plush = m.box(m.root, hit, -39.34, 16.5, -19.49, 6, 7.2, 4.3)
+  figure.name = 'figure'
+  plush.name = 'plush'
+  function resizeTargets(narrow: boolean) {
+    earbuds.target.scale.set(narrow ? 1.65 : 1, 1, narrow ? 2.45 : 1.35)
+    busTarget.scale.set(narrow ? 1.24 : 1, narrow ? 2.4 : 1, 1)
+    figure.scale.set(narrow ? 1.05 : 1, narrow ? 1.9 : 1, narrow ? 1.6 : 1)
+    plush.scale.copy(figure.scale)
+  }
   m.cylinder(
     m.root,
     hit,
@@ -343,5 +402,24 @@ export function workstation(cover?: T.Texture, ink?: T.Texture, atlas?: T.Textur
     3.65,
   ).name = 'steam'
   m.root.add(light.sprite)
-  return { m, clock, monitors, light, wall, led }
+  return {
+    m,
+    input,
+    frames,
+    drawer,
+    mic,
+    earbuds,
+    spill,
+    game,
+    clock,
+    monitors,
+    cones,
+    reflect,
+    ripple,
+    light,
+    wall,
+    led,
+    dock,
+    resizeTargets,
+  }
 }

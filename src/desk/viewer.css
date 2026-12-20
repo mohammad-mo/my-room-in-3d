@@ -297,3 +297,73 @@
   object-fit: contain;
   background: #06060b;
 }
+
+.desk-view .phone-screen {
+  display: flex;
+  width: 345px;
+  height: 760px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 40px 22px 43px;
+  color: #14141e;
+  time {
+    font:
+      650 62px / 1 "DM Sans Variable",
+      sans-serif;
+    letter-spacing: -0.06em;
+    font-variant-numeric: tabular-nums;
+    mask-image: radial-gradient(circle, #000 1.65px, transparent 2px);
+    mask-size: 4px 4px;
+  }
+  div {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+  }
+  a {
+    position: static;
+    background: #17151ef5;
+    color: white;
+    margin: 0;
+    height: 71px;
+    padding: 0 24px;
+    gap: 15px;
+    font-size: 24px;
+    justify-content: flex-start;
+    border-radius: 42px;
+  }
+  a:hover,
+  a:focus-visible {
+    background: #45347d;
+  }
+  svg,
+  b {
+    width: 27px;
+    height: 27px;
+    line-height: 27px;
+    text-align: center;
+  }
+  svg:last-child {
+    margin-left: auto;
+    color: #c5b3ff;
+  }
+}
+.desk-view .phone-controls .angles button {
+  padding: 0 clamp(7px, 2.4vw, 15px);
+}
+
+.drawer-description {
+  position: absolute;
+  clip-path: inset(100%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+@media (max-width: 430px) {
+  .desk-view .drawer-controls .angles button {
+    padding-inline: 9px;
+    gap: 5px;
+  }
+}

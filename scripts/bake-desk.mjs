@@ -5,6 +5,8 @@
  */
 import fs from 'node:fs'
 import { PNG } from 'pngjs'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { createServer } from 'vite'
 
 const server = await createServer({
@@ -13,7 +15,15 @@ const server = await createServer({
   appType: 'custom',
 })
 const { workstation } = await server.ssrLoadModule('/src/desk/workstation.ts')
-const { m } = workstation()
+// The shadow pass needs geometry only, so skip decoding embedded images in Node.
+globalThis.self = globalThis
+globalThis.createImageBitmap = async () => ({ width: 1, height: 1 })
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+async function load(file) {
+  const data = fs.readFileSync(`public/${file}.glb`)
+  return (await loader.parseAsync(Uint8Array.from(data).buffer, '')).scene
+}
+const { m } = workstation(await load('desk-hardware'), await load('tvarhand'))
 await server.close()
 
 function bake(name, level, left, back, width, depth, scale) {

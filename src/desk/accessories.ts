@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { black, group, type Model, shell, solid, type XYZ } from './model'
+import { black, group, lit, type Model, shell, solid, type XYZ } from './model'
 import { print } from './parts'
 import { glasses, nothingEar } from './shelf-items'
 import { surface } from './textures'
@@ -87,6 +87,7 @@ export function microphone(m: Model) {
   m.rod(arm, steel, [33, 16, 0], [34, 11, 0], 0.55)
   m.rod(arm, black, [34, 11, 0], [41, 11, 0], 0.72)
   const mic = group(arm, 41, 11, 0)
+  mic.name = 'mic'
   mic.rotation.order = 'ZXY'
   mic.rotation.y = 2.36
   mic.rotation.z = -0.23
@@ -106,6 +107,9 @@ export function microphone(m: Model) {
   m.plane(mic, print('FIFINE'), 0, 1.37, 2.683, 2.28, 0.6)
   m.plane(mic, print('VOLUME'), 0, 2.36, 2.686, 1.72, 0.35)
   m.cylinder(mic, steel, 0, 3.4, 3.2, 0.51, 0.092).rotation.x = 1.57
+  const indicator = lit('#324345')
+  m.ring(mic, indicator, 0, 3.4, 2.92, 0.76, 0.095)
+  m.ball(mic, indicator, 0, 5.42, 2.66, 0.23, 0.23, 0.08)
   for (const y of [0.12, -0.36]) m.ring(mic, black, 0, y, 0, 4.7, 0.225).rotation.x = 1.57
   for (const y of [0, -2])
     m.ring(mic, black, 0, y, 0, y ? 3.5 : 4.7, 0.34).rotation.x = Math.PI / 2
@@ -116,13 +120,14 @@ export function microphone(m: Model) {
       m.rod(a, black, [0, 0.14, 4.72], [s * 1.18, -0.34, 2.25], 0.087)
     m.rod(a, shell, [0, 0.14, 4.72], [-1.42, -2.05, 3.15], 0.09)
   }
+  return { indicator, diode: mic.localToWorld(new T.Vector3(0, 5.42, 2.78)) }
 }
 
 // A few personal effects give the shelf and the space beside the controller scale.
 export function smallObjects(m: Model) {
   const silver = solid('#dfd4cc', 0.23, 0.56)
-  glasses(m)
-  nothingEar(m)
+  const lens = glasses(m)
+  const attachLid = nothingEar(m)
   const cable = group(m.root, -59, 0.21, 5, -0.4)
   m.wire(
     cable,
@@ -153,4 +158,5 @@ export function smallObjects(m: Model) {
     m.box(cable, shell, x, 0.23, z, 0.91, 0.58, 1.6, 0.15)
     m.box(cable, silver, x, 0.23, z - 0.99, 0.62, 0.3, 0.77, 0.1)
   }
+  return { lens, attachLid }
 }

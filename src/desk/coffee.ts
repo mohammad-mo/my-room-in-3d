@@ -178,11 +178,43 @@ export function coffeeMug(m: Model, atlas?: T.Texture) {
     [4.1, 0.022],
     [4.02, 0.007],
     [3.9, 0],
-    [3.75, 0],
-    [0, 0],
+    ...Array.from({ length: 49 }, (_, i): [number, number] => [3.75 * (1 - i / 48), 0]),
   ])
   const { position, uv } = liquid.attributes
   for (let i = 0; i < position.count; i++)
     uv.setXY(i, 0.5 + position.getX(i) / 8.4, 0.5 + position.getZ(i) / 8.4)
+  // The merged mesh is in world coordinates. UVs retain the distance to
+  // the centre, so only the liquid flexes and the meniscus stays pinned.
+  const ripple = new T.Uniform(0)
+  coffee.onBeforeCompile = (shader) => {
+    shader.uniforms.rippleTime = ripple
+    shader.vertexShader =
+      'uniform float rippleTime;\n' +
+      shader.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `#include <beginnormal_vertex>
+      vec2 offset=(uv-.5)*8.4;
+      float radius=length(offset);
+      float height=0.;
+      if(rippleTime>0. && radius<3.75){
+        float wave=radius-4.8*rippleTime;
+        float phase=5.8*wave;
+        float envelope=.068*smoothstep(0.,.11,rippleTime)*exp(-1.55*rippleTime)
+          *(1.-smoothstep(1.45,1.9,rippleTime))
+          * (1.-smoothstep(3.,3.75,radius));
+        float packet=exp(-.31*(wave+1.6)*(wave+1.6));
+        height=envelope*packet*sin(phase);
+        float slope=envelope*packet*(5.8*cos(phase)-.62*(wave+1.6)*sin(phase));
+        objectNormal.xz-=slope*offset/max(radius,.001);
+      }`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\ntransformed.y+=height;',
+        )
+  }
+  coffee.name = 'espresso'
   m.mesh(cup, liquid, coffee, 0, coffeeHeight, 0)
+  return ripple
 }

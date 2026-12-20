@@ -1,0 +1,9 @@
+mouse.wav is adapted from “Computer mouse clics” by Mathieu Kappler
+https://commons.wikimedia.org/wiki/File:Computer_mouse_clics.ogg
+
+The excerpt was converted to mono, trimmed, filtered and normalized.
+The pause between the press and release was shortened.
+
+The source and this adaptation are licensed under Creative Commons
+Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+https://creativecommons.org/licenses/by-sa/4.0/

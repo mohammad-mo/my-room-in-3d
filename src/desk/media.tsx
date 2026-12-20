@@ -101,7 +101,15 @@ function Film({ video }: { video: HTMLVideoElement }) {
   )
 }
 
-export function Media({ playback, glow }: { playback: Playback; glow: T.Texture }) {
+export function Media({
+  playback,
+  glow,
+  outage,
+}: {
+  playback: Playback
+  glow: T.Texture
+  outage: boolean
+}) {
   const { stage, notes, phase, video } = playback
   const camera = useThree((s) => s.camera)
   const scene = useThree((s) => s.scene)
@@ -116,8 +124,8 @@ export function Media({ playback, glow }: { playback: Playback; glow: T.Texture 
   }, [stage, camera, scene])
   return (
     <>
-      {notes && phase === 'off' && <Notes />}
-      {phase !== 'off' && <Film video={video} />}
+      {!outage && notes && phase === 'off' && <Notes />}
+      {phase !== 'off' && phase !== 'inserting' && <Film video={video} />}
       {phase !== 'off' &&
         [-1, 1].map((s) => (
           <group key={s}>

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { black, group, lit, type Model, solid } from './model'
+import { black, group, lit, type Model, solid, type XYZ } from './model'
 import { plate, print, sheet } from './parts'
 import { surface } from './textures'
 
@@ -15,6 +15,7 @@ export function miniatures(m: Model) {
       plush ? -19.49 : -18.66,
       plush ? -0.12 : 0.23,
     )
+    toy.name = plush ? 'plush' : 'figure'
     if (plush) toy.scale.setScalar(0.94)
     const yellow = plush
       ? solid('#ffdb0d', 0.99, 0, surface('felt'))
@@ -95,8 +96,11 @@ export function miniatures(m: Model) {
   schoolBus(m)
 }
 
+export const busPosition: XYZ = [24.9, 13, -21]
+export const busYaw = 0.89
+
 function schoolBus(m: Model) {
-  const car = group(m.root, 24.9, 13, -21, 0.89)
+  const car = group(m.root, ...busPosition, busYaw)
   const gold = solid('#ff9f09', 0.27, 0.18)
   const chrome = solid('#e7e5df', 0.19, 0.47)
   const glass = solid('#28232b', 0.18, 0.24)

@@ -1,6 +1,8 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
+import type { Connect } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { guestbook } from './api/guestbook'
 
 type DevRequest = {
   url?: string
@@ -106,6 +108,37 @@ function suggestionDevApi(): Plugin {
   }
 }
 
+function notesApi(): Plugin {
+  function install(server: { middlewares: Connect.Server; config: { mode: string } }) {
+    const mail = loadEnv(server.config.mode, process.cwd(), [
+      'GUESTBOOK_FROM',
+      'RESEND_API_KEY',
+    ])
+    server.middlewares.use('/api/guestbook', (req, res) => {
+      void guestbook(req, res, mail)
+    })
+  }
+  return {
+    name: 'desk-guestbook',
+    configureServer: install,
+    configurePreviewServer: install,
+  }
+}
 export default defineConfig({
-  plugins: [react(), tailwindcss(), suggestionDevApi()],
+  resolve: { tsconfigPaths: true },
+  server: {
+    fs: {
+      // Preserve Vite's default exclusions and block the old local guestbook.
+      deny: [
+        '.env',
+        '.env.*',
+        '*.{crt,pem,key,p12,pfx,cer,der}',
+        '.npmrc',
+        '.yarnrc.yml',
+        '**/.git/**',
+        '**/.desk-data/**',
+      ],
+    },
+  },
+  plugins: [react(), tailwindcss(), notesApi(), suggestionDevApi()],
 })

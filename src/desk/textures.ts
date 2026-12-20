@@ -2,12 +2,17 @@ import { CanvasTexture, SRGBColorSpace } from 'three'
 
 type Context = CanvasRenderingContext2D
 
-export function paint(width: number, height: number, draw: (ctx: Context) => void) {
+export function paint(
+  width: number,
+  height: number,
+  draw: (ctx: Context) => void,
+  options?: CanvasRenderingContext2DSettings,
+) {
   if (typeof document === 'undefined') return new CanvasTexture() // Offline shadow bake only needs the geometry.
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const ctx = canvas.getContext('2d')
+  const ctx = canvas.getContext('2d', options)
   if (!ctx) throw new Error('Canvas 2D is unavailable')
   draw(ctx)
   const texture = new CanvasTexture(canvas)
@@ -26,7 +31,19 @@ export function randomSequence(seed: number) {
 
 // Low resolution, hard pixel edges and a shared palette across the sky and its reflection.
 export function landscape() {
-  return paint(480, 240, (c) => {
+  // Keep the small planes in CPU memory for repeated composition and WebGL uploads.
+  const options: CanvasRenderingContext2DSettings = { willReadFrequently: true }
+  let draw = (_seconds: number) => {}
+  function prepare(c: Context) {
+    // Bake each depth once. Moving the lake never moves the shoreline or pines.
+    function layer() {
+      const canvas = document.createElement('canvas')
+      canvas.width = 480
+      canvas.height = 240
+      canvas.getContext('2d', options)?.drawImage(c.canvas, 0, 0)
+      c.clearRect(0, 0, 480, 240)
+      return canvas
+    }
     const rand = randomSequence(42)
     const sky = c.createLinearGradient(0, 0, 0, 160)
     ;['#221657', '#58309d', '#a749ba', '#f66098', '#ff9368', '#ffe09c'].forEach(
@@ -36,26 +53,11 @@ export function landscape() {
     )
     c.fillStyle = sky
     c.fillRect(0, 0, 480, 240)
-    for (let i = 0; i < 200; i++) {
-      const x = Math.floor(rand() * 480),
-        y = Math.floor(rand() * 93)
-      c.fillStyle = i % 8 ? '#ffd9f6ad' : '#fff4d7'
-      c.fillRect(x, y, 1, 1)
-      if (i % 16 === 0) {
-        c.fillRect(x - 1, y, 3, 1)
-        c.fillRect(x, y - 2, 1, 5)
-      }
-    }
-    for (const [x, y, len] of [
-      [349, 28, 34],
-      [135, 46, 16],
-      [385, 49, 10],
-    ]) {
-      for (let j = 0; j < len; j++) {
-        c.fillStyle = `rgba(255,215,225,${1 - j / len})`
-        c.fillRect(x + j, y - Math.round(j * 0.52), 2, 1)
-      }
-    }
+    const twilight = layer()
+    const stars = Array.from({ length: 200 }, () => [
+      Math.floor(rand() * 480),
+      Math.floor(rand() * 93),
+    ])
     const glow = c.createRadialGradient(253, 120, 23, 253, 120, 107)
     glow.addColorStop(0, '#ffb764ee')
     glow.addColorStop(1, '#ff5b3600')
@@ -66,6 +68,7 @@ export function landscape() {
       c.fillStyle = y < 0 ? '#fffad3' : '#fff2b0'
       c.fillRect(253 - r, 118 + y, 2 * r, 1)
     }
+    const sun = layer()
     // Long, stepped clouds.
     for (let i = 0; i < 44; i++) {
       const x = rand() * 500 - 20,
@@ -82,6 +85,7 @@ export function landscape() {
       c.fillStyle = '#ffb08e99'
       c.fillRect(Math.floor(x - 6), y + 2, w / 2, 1)
     }
+    const clouds = layer()
     function pine(x: number, y: number, h: number, color: string) {
       c.fillStyle = color
       c.fillRect(x, y - h, Math.ceil(h / 35), h)
@@ -127,6 +131,7 @@ export function landscape() {
       '#553890',
       5,
     )
+    const mountains = layer()
     const water = c.createLinearGradient(0, 160, 0, 240)
     water.addColorStop(0, '#ff9078')
     water.addColorStop(0.24, '#c45baf')
@@ -146,6 +151,7 @@ export function landscape() {
             : '#ff9cca8c'
       c.fillRect(x, 160 + y, Math.floor(rand() * 14) + 1, 1)
     }
+    const lake = layer()
     function forest(side: number, start: number, color: string, base: number) {
       for (let j = start; j >= 0; j--) {
         const x = side > 0 ? j : 479 - j
@@ -176,7 +182,55 @@ export function landscape() {
       pine(x, 234, h, '#100d32')
     }
     ridge([186, 209, 221, 241, 253, 252, 239, 222, 214, 188], '#100d32', '#100d32', 6)
-  })
+    const trees = layer()
+    draw = (time) => {
+      c.drawImage(twilight, 0, 0)
+      for (const [i, [x, y]] of stars.entries()) {
+        const light = 0.5 + 0.5 * Math.sin(i * 17 + time * (1.2 + (i % 5) * 0.42))
+        c.globalAlpha = 0.27 + 0.73 * light
+        c.fillStyle = i % 8 ? '#ffd9f6' : '#fff4d7'
+        c.fillRect(x, y, 1, 1)
+        if (i % 16 === 0 && light > 0.48) {
+          c.fillRect(x - 1, y, 3, 1)
+          c.fillRect(x, y - 2, 1, 5)
+        }
+      }
+      // A single, tapered meteor, alternating across the sky.
+      const cycle = time + 0.45
+      const t = cycle % 12
+      if (t < 1.65) {
+        const x = [420, 224, 350, 164][Math.floor(cycle / 12) % 4] - Math.round(t * 91)
+        c.fillStyle = '#fff4df'
+        for (let j = 0; j < 39; j++) {
+          c.globalAlpha = Math.min(1, t * 4, (1.65 - t) * 2) * (1 - j / 39)
+          c.fillRect(x + j, Math.round(9 + (91 * t - j) * 0.46), 2, j < 3 ? 2 : 1)
+        }
+      }
+      c.globalAlpha = 1
+      c.drawImage(sun, 0, 0)
+      const drift = Math.floor(time * 2.7) % 480
+      c.drawImage(clouds, drift, 0)
+      c.drawImage(clouds, drift - 480, 0)
+      c.drawImage(mountains, 0, 0)
+      // Scroll narrow bands of reflected sunlight by whole pixels.
+      for (let y = 160; y < 240; y += 2) {
+        const shift = Math.round(
+          3 * Math.sin(y * 12.7 + time * 1.9) + 2 * Math.sin(y * 0.42 - time * 2.3),
+        )
+        c.drawImage(lake, 0, y, 480, 2, shift, y, 480, 2)
+      }
+      c.drawImage(trees, 0, 0)
+    }
+    draw(0)
+  }
+  const texture = paint(480, 240, prepare, options)
+  return {
+    texture,
+    update(seconds: number) {
+      draw(seconds)
+      texture.needsUpdate = true
+    },
+  }
 }
 
 export function editor() {

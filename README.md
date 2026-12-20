@@ -24,20 +24,133 @@ npm run preview
 
 ## Explore the desk
 
-Drag to orbit, scroll or pinch to zoom, and right-drag or drag with two fingers to pan. **Overview**, **Front** and **Top**
-move the camera to fixed angles. Reset returns to the opening view. The sun and
-moon select daylight with the IKEA lamp off or evening with the lamp on.
-Click the bulb to override it, either display to swap screens, or the compact
-keyboard to hear the original sample. The sound button plays the ambient track.
-Musical notes rise from both speakers while music plays. Click the mug or its
-steam to hear [Joey’s “How you doin’?” greeting](https://pragmaticcomputingtips.com/2016/06/09/free-message-notification-hey-how-you-doin/)
-from the cup. The recording is stored in `public/sound/joey.mp3`.
+On a trackpad or mouse, left-drag to rotate and right-drag to pan. Shift and
+left-drag also pans on a trackpad. Touch starts with one-finger
+rotation and two-finger panning. Scroll or pinch to zoom. **Overview**, **Front** and **Top**
+move the camera to fixed angles. Reset returns to the opening view.
 
-Click the PS5 or DualSense to pause music, hear the power beep and watch the
-Arthur Morgan edit on the LG monitor. Click the screen to pause or resume,
+Lighting follows the estimated solar elevation in Tehran. The IKEA lamp comes
+on at night. Click the bulb to switch it independently. Toggle twice within 2.5 seconds
+to blow the bulb. Click again to replace it and turn it on. The sun and moon set a
+manual override. Click the same button again to resume automatic lighting.
+
+**Desk extras** (the cloud icon) toggles rain and distant thunder, a late-night
+preview and a short power outage. Rain audio has its own toggle, independent of
+the music button. The sun moves once a minute, changing the shadows. Dust catches
+the light near the bulb. Automatic late-night lighting runs from midnight to
+5 AM in Tehran. The sun and moon controls clear the late-night preview.
+An occasional outage lasts 4.4 seconds. Use **Restore power** or Escape to
+end it early. Reduced motion disables surprise outages and freezes the weather.
+
+Click the clear frames to look through them for a few seconds. Click the
+sticky note to open the guestbook. Visitors can write a private note to Mohammad,
+choose a paper color and optionally sign it. The mat always shows an invitation.
+
+Click the clock to start a 25-minute Pomodoro. The digits turn coral and count
+down in minutes and seconds. Click again to cancel. A two-note chime and mint
+digits mark the finish, then the clock returns to Tehran time. The timer keeps
+running in a background tab and resets if you reload or leave the desk.
+
+The Pavilion starts on a screenshot of Mohammad’s Zorin OS desktop. Click either display to move the editor to the LG. Subsequent clicks swap the editor and landscape between displays. The pixel landscape moves with the
+wallpaper. Watch the lake shimmer, clouds drift and stars twinkle. A shooting
+star crosses the sky every 12 seconds. The glasses and polished wood pick up
+the image on the LG monitor. The sound button plays the ambient track.
+Musical notes rise from both speakers and the cones flex with the bass in
+each stereo channel. The combined bass gently brightens the wall behind
+the monitor. Reduced motion disables this pulse.
+
+Click the brass pull on the top-left drawer to look inside. Flip the
+sunset print for a clue, tap the cassette to play or pause Ambient Gold,
+or use the brass key to visit the original room. The USB opens a hidden
+directory on the laptop. Select a file there or use the buttons below the
+desk. **Eject** returns to the previous view. The drawer front, **Close**
+and Escape return you to the previous camera view. The tape keeps playing
+until paused or interrupted by the PS5.
+
+Tap the Fifine microphone to hear a soft tap and see the indicator briefly
+light up. **Enable mic** asks for audio permission on localhost or HTTPS.
+The spectrum on the monitor uses Web Audio locally. It does not record,
+transmit or play back the input. Stop the mic, press Escape or switch tabs
+to release it.
+
+Tap the Nothing Ear (a) case in front of the LG to open it. Tap
+the tray or raised lid to close it. Reduced motion switches the lid instantly.
+
+The microphone tap, controller press, lamp switch and phone buzz
+play from the objects’ positions. The phone buzzes when picked up, when
+Glyphs are enabled and softly during notification pulses after audio has
+been activated. The buzz is a sound effect. See the [recording credits](public/sound/CREDITS.txt)
+for the source of each sample in `public/sound/objects.wav`.
+
+Tap either Pikachu for a jump and a chirp. Its friend answers a beat later.
+Tap both within two seconds for a shared jump and a pixel heart. Double-tap one
+for a mischievous leapfrog and a change of places. They also swap occasionally
+while the desk is open. Reduced motion keeps the manual swap and skips the leap.
+Tap the yellow school bus for a double honk and matching headlights.
+
+The coffee cools over
+three minutes. Click the empty mug to read a developer fortune, or use
+**Finish coffee** in Desk extras to skip the wait. Click **Refill coffee**
+to brew another cup. While the coffee is hot, click the mug or its steam to refill it, see the surface ripple
+and hear [Joey’s “How you doin’?” greeting](https://pragmaticcomputingtips.com/2016/06/09/free-message-notification-hey-how-you-doin/)
+from the cup. The recording is stored in `public/sound/joey.mp3`. Tap the mug
+or steam three times within three seconds to reveal Joey’s secret on the LG.
+Tap either screen to dismiss it or let it disappear after 4.5 seconds.
+
+The clicked K380 key moves first, then other keys follow the typing rhythm.
+The keyboard plays `public/sound/typing.wav`, a short mono excerpt with fades
+from [Typing on Keychron V1 Ultra (Red Linear Switch)](https://commons.wikimedia.org/wiki/File:Typing_on_Keychron_V1_Ultra_%28Red_Linear_Switch%29.wav)
+by C40115, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Click the white Xiaomi mouse for a quiet double-click. The left button flexes
+twice, 200 ms apart, in sync with the positional audio. `public/sound/mouse.wav` adapts [Computer mouse clics](https://commons.wikimedia.org/wiki/File:Computer_mouse_clics.ogg)
+by Mathieu Kappler. The mono excerpt was trimmed, filtered and normalized, with
+a shorter gap between press and release to approximate the Silent Edition.
+The recording and adaptation are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+The Nothing Phone (1) rests with its screen facing forward. Tap it to see the Tehran time and open
+GitHub, LinkedIn or email. Use **Flip** to see the back, then tap **Glyphs**
+or the back itself to toggle the lights. **Close** or Escape puts the phone
+back on the stand and restores the camera. When enabled, the Glyphs occasionally
+pulse like a notification. A faint glow is visible behind the docked phone.
+
+Click the DualSense to play **Sunset Run** on the LG. Jump over cones and collect
+stars with the yellow bus. Drag either stick or hold left/right to steer, hold down
+to brake and press ×, up, the touchpad or Space to jump. Square (F) gives a brief
+shield. Triangle (P) pauses or resumes and circle (R) restarts. The best score
+is saved in this browser. Escape returns to the desk.
+
+Click the PS5 tower or the Red Dead Redemption II case to pause music, hear
+the power beep and watch the disc slide into the drive. The camera returns
+to the LG monitor for the Arthur Morgan edit. Use **Skip insertion**, the PS
+button on the playable controller or **Arthur video** to go straight to the
+video. Reduced motion also skips the insertion. Click the screen during playback to pause or resume,
 and use the sound button to mute the clip. **Exit PS5**, Escape and the end
 of the clip return to the previous desk view. Music stays paused until you
 resume it. Tab through the controls for keyboard access.
+
+## Private guestbook
+
+The desktop Dialog and mobile Drawer share a text-only form. The guestbook accepts
+up to 100 characters and an optional 22-character name. Only the address in
+`src/mail.ts` receives the email. The desk and API never list visitor notes.
+
+The browser uses FormSubmit by default. For server-side delivery through Resend,
+set both variables in `.env.local` for Vite or in the Vercel project environment,
+then restart or redeploy.
+
+```dotenv
+RESEND_API_KEY=your-server-key
+GUESTBOOK_FROM=Desk Guestbook <notes@your-verified-domain.example>
+```
+
+Keep these settings server-side. The API accepts POST only and uses the same
+Resend idempotency key when visitors retry an unchanged draft. If delivery is
+uncertain, visitors can retry or open their own email app. A successful response
+means the provider accepted the message. Inbox delivery can still fail.
+
+The site no longer stores new notes in Redis, local files or browser storage.
+It leaves any previously stored records untouched.
 
 ## Change the model and textures
 
@@ -45,18 +158,34 @@ The desk is a stylized reconstruction from room photos and product close-ups. Me
 The worktop is 160 × 80 cm. Model units are centimetres, with the origin on the
 worktop, Y pointing up and positive Z toward the chair.
 
+- `public/desk-hardware.glb` combines the CC BY 4.0 Sketchfab PS5, DualSense and
+  graphite Logitech K380. Keep [model credits](public/desk-credits.html) with the asset.
+  `hardware.ts` expands quantized positions before batching. The prefixes
+  `Console_`, `Pad_` and `K380_` identify each model. The arcade uses the same
+  controller with separate movable button and thumbstick groups.
+- `public/tvarhand.glb` contains the [TVÄRHAND lamp by kirsten K.](https://3dwarehouse.sketchup.com/model/25b81993-95cf-4936-b9c9-ed672612ef28/Ikea-table-lamp-Tvarhand)
+  from 3D Warehouse. Its bamboo base, stem and glass share the `Lamp_` prefix.
+  The scene adds the cord and filament and positions the glow inside the bulb.
 - `src/desk/workstation.ts` assembles the desk, stands, wall art and lamp.
+  `drawer.ts` builds the sliding tray and its keepsakes after batching.
   `pavilion.ts` builds the HP laptop, with keycaps and legends placed from the same layout.
+- `phone.ts` builds the handset, wallpaper and Glyph lights. `phone-view.tsx`
+  handles the live screen, social links and motion relative to the stand.
 - `shelf.ts` contains the LG display, Z200 speakers and open seven-segment
   clock. Each digit has seven physical diffusers, driven by a 28-pixel texture
-  that updates every minute in the Tehran time zone.
+  that updates every minute for Tehran time or every second during a Pomodoro.
+  `reflections.ts` projects the current screen texture onto the lenses and wood.
 - `peripherals.ts` contains the keyboard, mouse and wrist rest. `accessories.ts`
   builds the microphone and cable. `shelf-items.ts` builds the glasses and earbuds.
+  `feedback.tsx` controls the microphone indicator and the earbud case hinge.
   `miniatures.ts` builds the two figures and school bus. `playstation.ts` builds the
-  console and game case, and `dualsense.ts` builds the controller.
+  console and defines its slot position. `disc.ts` animates the hinged game
+  case and disc after batching. `dualsense.ts` builds the controller.
 - `playback.ts` splits stereo audio between positional sources at the speakers,
   attaches a listener to the camera via `media.tsx`, and synthesizes the console
-  beep. `media.tsx` also draws the speaker notes and displays the supplied
+  beep. `sounds.ts` measures bass for the cone morph targets and generates the
+  drive motor, timer chime, toy chirps and horn. `surprises.tsx` handles the shelf animations
+  and Joey artwork. `media.tsx` draws the speaker notes and displays the supplied
   square clip from `public/video/arthur-morgan.mp4`, loaded on first power-on.
   A native video element follows the monitor during the camera move.
 - `coffee.ts` shapes the ceramic mug and wraps the original Joey print from
@@ -74,8 +203,21 @@ worktop, Y pointing up and positive Z toward the chair.
 - `src/desk/viewer.tsx` controls the camera, lighting, texture updates and
   interaction. The renderer draws on demand, including when the minute changes.
   While the camera is stationary, `render.tsx` retains the colour and depth of
-  the desk so only the steam and musical notes need to animate.
+  the desk while the steam, coffee, musical notes, speaker cones, Glyphs and
+  displays animate on a separate layer. The wallpaper updates at 10 fps and
+  pauses for hidden tabs, reduced motion, phone inspection and PS5 playback.
   The desk controls use scoped styles in `viewer.css`.
+
+### Additional model references
+
+The HP Pavilion 15 uses the wide center hinge in the desk owner's photo.
+The [17-cd](https://sketchfab.com/3d-models/hp-pavilion-gaming-17-cd-172911d0a79c41a785ed8a542f937906), [Z200](https://sketchfab.com/3d-models/speaker-logitech-z200-fcf4f1aa9ff04d798938b0c87bb9fed6) and [Phone (1)](https://sketchfab.com/3d-models/nothing-phone-1-49ea3db10a3c4027adc213191463d490) listings did not offer downloadable files. The [microphone](https://sketchfab.com/3d-models/professional-microphone-624d7c03e56e44baa5891947e39093ea) download requires a Sketchfab account. The speakers, phone and laptop use local geometry based on the photos and previews. The microphone uses the original foam windscreen and boom arm from the desk photo.
+
+Other candidates include a [seven-segment clock](https://sketchfab.com/3d-models/big-plus-3d-led-wall-clock-ec277e5f37f847c69308c29cfff1b526)
+and a [1955 Chevrolet school bus](https://sketchfab.com/3d-models/chevrolet-6700-school-bus-1955-cc331aa446024d7bb61166efecffdd20).
+These are reference links only. The working clock and miniature bus remain custom meshes.
+
+### Contact shadows
 
 The desk uses two baked grayscale maps for soft contact shadows. Daylight,
 evening and the lamp are independent of these maps, so changing the lighting or screen

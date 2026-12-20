@@ -1,0 +1,25 @@
+Desk object sounds in objects.wav
+
+These Freesound recordings were trimmed, converted to mono, filtered,
+levelled, faded and packed into a 24 kHz WAV file for positional playback.
+The source pages list each recording under CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+0.00   Microphone tap — TRP, “210825 Mic tap, empty room, tapping check, TORONTO 2pm.wav”
+https://freesound.org/people/TRP/sounds/616981/
+
+0.57   Controller — FOSSarts, “game pad button pressing 1”
+https://freesound.org/people/FOSSarts/sounds/740382/
+
+0.78 and 0.96   Lamp — Breviceps, “Light Switch (on / off)”
+https://freesound.org/people/Breviceps/sounds/457037/
+
+1.14   Phone — Breviceps, “Phone vibration”
+https://freesound.org/people/Breviceps/sounds/515295/
+
+1.65 and 2.43   Wooden drawer — shaunhillyard, “Drawer Opening And Closing”
+https://freesound.org/people/shaunhillyard/sounds/830502/
+
+window.mp3 — BonnyOrbit, “Rain and thunder by a window.wav” (CC0)
+https://freesound.org/people/BonnyOrbit/sounds/380152/
+Mono excerpt with soft limiting and a crossfaded loop.

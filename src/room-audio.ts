@@ -15,7 +15,7 @@ export function useRoomAudio() {
   const [ambient] = useState(() =>
     track('/sound/Harris%20Heller%20-%20Ambient%20Gold.mp3', 0.45, true),
   )
-  const [keyboard] = useState(() => track('/sound/music1.mp3', 0.7))
+  const [keyboard] = useState(() => track('/sound/typing.wav', 0.7))
   const [isPlaying, setPlaying] = useState(false)
   const [sampling, setSampling] = useState(false)
   useEffect(() => {

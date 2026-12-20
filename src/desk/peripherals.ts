@@ -1,119 +1,179 @@
 import * as T from 'three'
+import { hardwareParts } from './hardware'
 import { black, group, lit, type Model, solid, white, type XYZ } from './model'
-import { flexibleBox, patch, plate, print } from './parts'
+import { flexibleBox, patch, print } from './parts'
 import { paint } from './textures'
 
-export function keyboard(m: Model) {
-  const p = group(m.root, -5, 0.96, 21)
-  p.name = 'keyboard'
-  p.rotation.x = 0.021
-  const flat = -Math.PI / 2
-  m.mesh(p, plate(27.84, 12.25, 1.52, 0.47, 0.14), black, 0, -0.05, 0).rotation.x = flat
-  m.mesh(p, plate(27.9, 12.4, 1.6, 0.59, 0.13), '#42464f', 0, 0.21, 0).rotation.x = flat
-  m.cylinder(p, black, 0, -0.26, -5.24, 0.39, 23).rotation.z = flat
-  m.plane(p, print('logitech'), 0, 0.514, -5.5, 2.95, 0.72).rotation.x = flat
-  const legends: { x: number; z: number; key: string; yellow: boolean }[] = []
-  function cap(x: number, z: number, key: string, w = 1.54, d = 1.54, yellow = false) {
-    const f = yellow ? '#ffda15' : '#525660'
-    if (w === d) {
-      m.cylinder(p, '#15171f', x, 0.51, z, w / 2 + 0.065, 0.04)
-      m.cylinder(p, f, x, 0.608, z, w / 2 - 0.045, 0.19, w / 2)
-    } else {
-      m.mesh(
-        p,
-        plate(w + 0.12, d + 0.12, d / 2 + 0.06, 0.04),
-        '#15171f',
-        x,
-        0.51,
-        z,
-      ).rotation.x = flat
-      m.mesh(p, plate(w, d, d / 2, 0.196, 0.064), f, x, 0.605, z).rotation.x = flat
+export const doubleClickGap = 200
+
+// The GLB packs the K380 case and caps into one indexed mesh. Follow shared
+// triangle vertices once so the caps can travel without adding 78 draw calls.
+function keycaps(geometry: T.BufferGeometry) {
+  const { position } = geometry.attributes
+  const indices = geometry.index?.array
+  if (!indices) return []
+  const parent = Uint32Array.from({ length: position.count }, (_, i) => i)
+  function root(i: number) {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]]
+      i = parent[i]
     }
-    legends.push({ x, z, key, yellow })
+    return i
   }
-  const functions = [
-    'esc',
-    '1',
-    '2',
-    '3',
-    '⌂',
-    '▣',
-    '▤',
-    '↶',
-    '◀◀',
-    '▶Ⅱ',
-    '▶▶',
-    '×',
-    '−',
-    '+',
-    'del',
-  ]
-  functions.forEach((key, i) => {
-    const x = (i - 7) * 1.77
-    const yellow = i >= 1 && i <= 3
-    cap(x, -4.36, key, 1.51, 0.83, yellow)
-    if (yellow) m.cylinder(p, '#e1e4e9', x, 0.516, -5.41, 0.079, 0.03)
-  })
-  const rows = [
-    ['~', '!1', '@2', '#3', '$4', '%5', '^6', '&7', '*8', '(9', ')0', '_-', '+=', 'back'],
-    ['tab', ...'QWERTYUIOP[]', '\\'],
-    ['caps lock', ..."ASDFGHJKL;'", 'enter'],
-    ['shift', ...'ZXCVBNM,./', 'shift'],
-    ['ctrl', 'fn', 'start', 'alt', ' ', 'cmd', 'opt', '◀', '▼', '▶'],
-  ]
-  const sizes: Record<string, number> = {
-    back: 2.86,
-    tab: 2.44,
-    'caps lock': 2.85,
-    enter: 3.34,
-    shift: 3.99,
-    ' ': 10.12,
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = root(indices[i])
+    parent[root(indices[i + 1])] = a
+    parent[root(indices[i + 2])] = a
   }
-  rows.forEach((row, i) => {
-    const widths = row.map((k) => sizes[k] ?? 1.54)
-    const gap = (26.43 - widths.reduce((a, b) => a + b)) / (row.length - 1)
-    let x = -13.215
-    const z = [-2.79, -0.98, 0.83, 2.65, 4.6][i]
-    row.forEach((key, j) => {
-      const w = widths[j],
-        center = x + w / 2
-      if (i === 4 && j >= 7) {
-        cap(center, z + 0.45, key, w, 0.73)
-        if (j === 8) cap(center, z - 0.44, '▲', w, 0.73)
-      } else cap(center, z, key, w)
-      x += w + gap
-    })
-  })
-  const labels = lit(
-    '#fff',
-    paint(1953, 868, (c) => {
-      c.textAlign = 'center'
-      c.textBaseline = 'middle'
-      for (const { x, z, key, yellow } of legends) {
-        c.fillStyle = yellow ? '#26251e' : '#d9dce1'
-        const lines = key.length === 2 && z === -2.79 ? [...key] : [key]
-        c.font =
-          (yellow ? 'bold ' : '') +
-          (lines.length === 2 ? 23 : key.length > 1 || z < -4 || z > 4 ? 25 : 34) +
-          'px Arial'
-        lines.forEach((s, i) => {
-          c.fillText(
-            s,
-            (x + 13.95) * 70,
-            (z + 6.21) * 70 + (i - (lines.length - 1) / 2) * 28,
-          )
-        })
+  const islands = new Map<number, number[]>()
+  for (let i = 0; i < position.count; i++) {
+    const id = root(i)
+    const group = islands.get(id)
+    if (group) group.push(i)
+    else islands.set(id, [i])
+  }
+  const caps = []
+  const v = new T.Vector3()
+  for (const vertices of islands.values()) {
+    if (vertices.length < 100) continue
+    const box = new T.Box3()
+    for (const i of vertices) box.expandByPoint(v.fromBufferAttribute(position, i))
+    const { x, z } = box.getSize(v)
+    // Exclude the chassis, switch and small details. The space bar is 9.86 cm.
+    if (x <= 1 || x >= 10 || z <= 0.8 || z >= 1.8) continue
+    // The stacked arrow keys share a narrow edge in this model.
+    if (z > 1.64 && x < 1.6) {
+      const split = box.getCenter(v).z
+      const up = box.clone()
+      up.max.z = split
+      box.min.z = split
+      caps.push({ vertices: vertices.filter((i) => position.getZ(i) < split), box: up })
+      caps.push({ vertices: vertices.filter((i) => position.getZ(i) >= split), box })
+    } else caps.push({ vertices, box })
+  }
+  return caps
+}
+
+function animateInput(keys: T.Mesh, button: T.Mesh) {
+  const caps = keycaps(keys.geometry)
+  const pos = keys.geometry.attributes.position
+  const rest = Float32Array.from({ length: pos.count }, (_, i) => pos.getY(i))
+  const shade = new T.Float32BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3)
+  keys.geometry.setAttribute('color', shade)
+  const pressed = new Set<(typeof caps)[number]>()
+  const nearest = (point: T.Vector3) =>
+    caps.reduce((a, b) =>
+      a.box.distanceToPoint(point) < b.box.distanceToPoint(point) ? a : b,
+    )
+  // Follow the attacks in typing.wav. The first stroke targets the pointer.
+  const strokes = [
+    [0, -5, 21.8],
+    [156, -9, 20],
+    [246, -2, 21.8],
+    [415, -3, 20],
+    [552, -7, 21.8],
+    [735, -6, 25.55],
+    [838, -11, 20],
+    [920, -1, 20],
+    [1008, -4, 21.8],
+    [1100, 0, 20],
+  ].map(([time, x, z]) => ({ time, cap: nearest(new T.Vector3(x, 1.7, z)) }))
+  const top = button.geometry.attributes.position
+  const heights = Float32Array.from({ length: top.count }, (_, i) => top.getY(i))
+  const { travel, color } = button.geometry.attributes
+  const smooth = T.MathUtils.smoothstep
+  const press = (age: number) => smooth(age, 0, 28) * (1 - smooth(age, 73, 137))
+  let typing = -Infinity
+  let click = -Infinity
+  return {
+    type(start: number, point?: T.Vector3) {
+      typing = start
+      strokes[0].cap = nearest(point ?? new T.Vector3(-5, 1.7, 21.8))
+    },
+    click(start: number) {
+      click = start
+    },
+    update(now: number, dirty: { current: boolean }) {
+      if (typing === -Infinity && click === -Infinity) return false
+      if (typing !== -Infinity) {
+        const age = now - typing
+        for (const { vertices } of pressed) {
+          for (const i of vertices) {
+            pos.setY(i, rest[i])
+            shade.setXYZ(i, 1, 1, 1)
+          }
+        }
+        pressed.clear()
+        for (const { time, cap } of strokes) {
+          const down = press(age - time)
+          if (!down) continue
+          pressed.add(cap)
+          for (const i of cap.vertices) {
+            pos.setY(i, rest[i] - 0.165 * down)
+            shade.setXYZ(i, 1 + down, 1 + down * 1.1, 1 + down * 1.45)
+          }
+        }
+        pos.needsUpdate = shade.needsUpdate = true
+        if (age > strokes[strokes.length - 1].time + 137) typing = -Infinity
       }
-    }),
-  )
-  labels.transparent = true
-  m.plane(p, labels, 0, 0.71, 0, 27.9, 12.4).rotation.x = flat
-  mouse(m)
+      if (click !== -Infinity) {
+        const age = now - click
+        const down = press(age) + press(age - doubleClickGap)
+        for (let i = 0; i < top.count; i++) {
+          const depth = travel.getX(i) * down
+          top.setY(i, heights[i] - depth)
+          color.setXYZ(i, 1 - depth, 1 - depth, 1 - depth * 0.8)
+        }
+        top.needsUpdate = color.needsUpdate = true
+        button.geometry.computeVertexNormals()
+        if (age > doubleClickGap + 137) click = -Infinity
+      }
+      if (
+        keys.layers.isEnabled(1) !== (typing !== -Infinity) ||
+        button.layers.isEnabled(1) !== (click !== -Infinity)
+      )
+        dirty.current = true
+      keys.layers.set(typing === -Infinity ? 0 : 1)
+      button.layers.set(click === -Infinity ? 0 : 1)
+      return typing !== -Infinity || click !== -Infinity
+    },
+  }
+}
+
+export function keyboard(m: Model, hardware: T.Group) {
+  const p = group(m.root, -5, 0.445, 21)
+  p.name = 'keyboard'
+  let keyFinish: T.Material | undefined
+  for (const { name, geometry, material } of hardwareParts(hardware, 'K380')) {
+    if (name === 'K380_3') {
+      keyFinish = material
+      material.vertexColors = true
+    }
+    m.mesh(p, geometry, material, 0, 0, 0)
+  }
+  const button = mouse(m)
   wristRest(m)
+  // After batching, vertices and pointer hits share desk coordinates. Keep
+  // picking on layer zero when moving parts leave the cached room.
+  return (hit: T.Material) => {
+    function interactive(finish?: T.Material) {
+      const part = m.root.children.find(
+        (o) => o instanceof T.Mesh && o.material === finish,
+      )
+      if (!(part instanceof T.Mesh)) throw new Error('Missing input mesh')
+      const target = new T.Mesh(part.geometry, hit)
+      target.name = part.name
+      part.raycast = () => {}
+      m.root.add(target)
+      return part
+    }
+    return animateInput(interactive(keyFinish), interactive(button))
+  }
 }
 
 function mouse(m: Model) {
   const p = group(m.root, 27, 0.45, 16.3, -0.08)
+  p.name = 'mouse'
   // Superelliptic cross sections with a rising seam and a rear-biased crown.
   const pow = (x: number) => Math.sign(x) * Math.abs(x) ** 0.8
   const seam = (z: number) => 1.54 + 0.084 * z + 0.18 * Math.cos(z * 0.54)
@@ -157,18 +217,31 @@ function mouse(m: Model) {
   )
   const top = (r: number, z: number) =>
     seam(z) + 0.065 + (1.84 + 0.085 * z) * Math.sqrt(Math.max(0, 1 - r * r))
-  m.mesh(
-    p,
-    patch(64, 22, (u, v) => {
-      const r = Math.cos((v * Math.PI) / 2)
-      const [x, , z] = section(u, r * 0.987, 0)
-      return [x, top(r, z), z]
-    }),
-    solid('#fcfcfb', 0.38, 0),
-    0,
-    0,
-    0,
+  // Two narrow strips at the wheel form the inner wall of the left button.
+  // Keep the rear continuous and pin the rim to the lower shell.
+  const button = solid('#fcfcfb', 0.38, 0)
+  button.vertexColors = true
+  const shell = patch(66, 22, (u, v) => {
+    const r = Math.cos((v * Math.PI) / 2)
+    const col = Math.round(u * 66)
+    const angle =
+      Math.abs(col - 33) <= 1 ? 0.5 + (col - 33) * 0.001 : (col > 34 ? col - 2 : col) / 64
+    const [x, , z] = section(angle, r * 0.987, 0)
+    return [x, top(r, z), z]
+  })
+  const { position, uv } = shell.attributes
+  const travel = new T.BufferAttribute(new Float32Array(position.count), 1)
+  for (let i = 0; i < position.count; i++) {
+    if (position.getX(i) >= 0) continue
+    const front = 1 - T.MathUtils.smoothstep(position.getZ(i), -5.5, -1.48)
+    travel.setX(i, 0.22 * front * T.MathUtils.smoothstep(uv.getY(i), 0, 0.12))
+  }
+  shell.setAttribute('travel', travel)
+  shell.setAttribute(
+    'color',
+    new T.BufferAttribute(new Float32Array(position.count * 3).fill(1), 3),
   )
+  m.mesh(p, shell, button, 0, 0, 0)
   const height = (z: number) => top((Math.abs(z) / 5.537) ** 1.25, z)
   m.wire(
     p,
@@ -188,6 +261,7 @@ function mouse(m: Model) {
   m.ball(p, lit('#356dfa'), 0, height(-1.48) + 0.12, -1.5, 0.05)
   for (const z of [-0.67, 0.66])
     m.box(p, '#c7c7ce', -3.09, seam(z) - 0.23, z, 0.19, 0.3, 1.21, 0.09)
+  return button
 }
 
 function wristRest(m: Model) {

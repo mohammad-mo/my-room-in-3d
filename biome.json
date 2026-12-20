@@ -4,6 +4,7 @@
     "includes": [
       "**",
       "!!node_modules",
+      "!!.desk-data",
       "!!dist",
       "!!favicon",
       "!!src/favicon",
@@ -13,6 +14,7 @@
       "!!public/**/*.mp3"
     ]
   },
+  "css": { "parser": { "tailwindDirectives": true } },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",

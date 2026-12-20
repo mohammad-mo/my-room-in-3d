@@ -1,8 +1,9 @@
-import { OrbitControls, useTexture } from '@react-three/drei'
+import { OrbitControls, useGLTF, useTexture } from '@react-three/drei'
 import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import {
   ArrowUpRight,
   Box,
+  FlipHorizontal,
   Layers,
   Maximize,
   Minimize,
@@ -16,26 +17,73 @@ import {
   Sun,
   Volume2,
   VolumeX,
+  X,
+  Zap,
 } from 'lucide-react'
 import {
   type ComponentRef,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from 'react'
 import * as T from 'three'
+import { ArcadeBar, PlayablePad } from './arcade'
+import { Air } from './atmosphere'
 import { coaster } from './coffee'
+import { discSeated, feedStart, insertionDuration } from './disc'
+import {
+  type Discoveries,
+  type Focus,
+  files,
+  Paper,
+  useDiscoveries,
+  useDisplays,
+} from './discoveries'
+import { Atmosphere, FocusControls, Lenses, MicrophoneOffer } from './extra-controls'
+import { Feedback } from './feedback'
+import { Guestbook } from './guestbook'
+import { Lamp } from './lamp'
 import { Media } from './media'
 import { rounded } from './parts'
+import { type PhoneView, phoneCenter, phoneTilt } from './phone'
+import { Phone } from './phone-view'
 import { type Playback, powerDelay, usePlayback } from './playback'
 import { DeskRenderer } from './render'
 import { panelTilt, screenCenter } from './shelf'
 import { Steam } from './steam'
+import { SunsetRun } from './sunset-run'
+import { type Jump, joeyCard, ShelfEffects, type Toy } from './surprises'
 import { workstation } from './workstation'
 import '@fontsource-variable/dm-sans'
 import './viewer.css'
+import './extras.css'
+import { useSun } from './sunlight'
+
+// The moving cones and liquid share the room lights but redraw separately
+// from the cached desk during animation.
+const roomLights = new T.Layers()
+roomLights.enable(1)
+type ScreenLayout = 'desktop' | 'swapped' | 'editor'
+const hints: Record<string, string> = {
+  coffee: "Refill coffee · How you doin'?",
+  keyboard: 'Play typing sound',
+  mouse: 'Click Xiaomi mouse',
+  mic: 'Tap microphone · Live spectrum',
+  notes: 'Desk guestbook',
+  glasses: 'Wear glasses',
+  insert: 'Insert Red Dead Redemption II disc',
+  monitor: 'Swap screens',
+  laptop: 'Swap screens',
+  bus: 'Honk the school bus',
+  figure: 'Jump · Double-tap for mischief',
+  plush: 'Jump · Double-tap for mischief',
+  ps5: 'Turn on PS5',
+  controller: 'Play Sunset Run · PS5 controller',
+  lamp: 'Switch lamp',
+}
 
 const panMin = new T.Vector3(-80, 0, -44)
 const panMax = new T.Vector3(80, 120, 40)
@@ -47,10 +95,18 @@ const views = [
 ]
 
 function Director({
+  focus,
   view,
   onOrbit,
+  inspecting,
+  inserting,
   watching,
+  drawerOpen,
 }: {
+  focus: Focus
+  inspecting: boolean
+  drawerOpen: boolean
+  inserting: boolean
   watching: boolean
   view: { index: number }
   onOrbit: () => void
@@ -83,8 +139,10 @@ function Director({
     moving.current = false
     const preset = views[view.index]
     let end = new T.Vector3(0, preset.height, view.index === 2 ? 0 : -3)
+    // Keep the upper drawer pull above the gesture hints on wide screens.
+    if (view.index === 0) end.y = Math.min(end.y, 8 + (distance - 215) * 0.2)
     let to = new T.Spherical(distance, Math.PI / 2 - preset.tilt, preset.yaw)
-    if (watching) {
+    if (watching || inspecting || drawerOpen || focus) {
       previous.current ??= {
         target: orbit.target.clone(),
         distance,
@@ -92,20 +150,74 @@ function Director({
           camera.position.clone().sub(orbit.target),
         ),
       }
-      end = screenCenter.clone()
-      // Match the physical panel tilt. On phones frame the square movie
-      // itself, allowing the unoccupied sides of the monitor to run offscreen.
-      const height = Math.max(
-        42,
-        33 / aspect,
-        Math.min(53, 76 / aspect),
-        size.height < 550 ? 49 : 0,
-      )
-      to = new T.Spherical(
-        height / (2 * Math.tan(T.MathUtils.degToRad(31 / 2))),
-        Math.PI / 2 - panelTilt,
-        0,
-      )
+      if (drawerOpen) {
+        end.set(-58, -14.5, 58)
+        const height = Math.max(50, 46 / aspect, size.height < 550 ? 60 : 0)
+        to = new T.Spherical(
+          height / (2 * Math.tan(T.MathUtils.degToRad(31 / 2))),
+          0.35,
+          0,
+        )
+      } else if (focus === 'arcade') {
+        const height = Math.max(76, 74 / aspect)
+        end = screenCenter.clone()
+        end.y -= height * (aspect < 0.72 ? 0.15 : 0.205)
+        to = new T.Spherical(
+          height / (2 * Math.tan(T.MathUtils.degToRad(31 / 2))),
+          Math.PI / 2 - panelTilt,
+          0,
+        )
+      } else if (focus === 'usb') {
+        end.set(59.94, 30.27, -5.63)
+        to = new T.Spherical(
+          Math.max(32, 40 / aspect, size.height < 550 ? 41 : 0) /
+            (2 * Math.tan(T.MathUtils.degToRad(31 / 2))),
+          Math.PI / 2 - 0.155,
+          -0.51,
+        )
+      } else if (focus === 'fortune') {
+        end.set(coaster[0], 5, coaster[2])
+        to = new T.Spherical(
+          Math.max(16, 14 / aspect, size.height < 550 ? 20 : 0) /
+            (2 * Math.tan(T.MathUtils.degToRad(31 / 2))),
+          0.02,
+          0,
+        )
+      } else if (inserting) {
+        end.set(-62, 6.9, -2)
+        to = new T.Spherical(
+          Math.max(27, 35 / aspect) / (2 * Math.tan(T.MathUtils.degToRad(31 / 2))),
+          Math.PI / 2 - 0.34,
+          -0.92,
+        )
+      } else if (inspecting) {
+        end = phoneCenter.clone()
+        const frameHeight = Math.max(
+          22.8,
+          10.4 / aspect,
+          16 / Math.max(0.4, 1 - 176 / size.height),
+        )
+        to = new T.Spherical(
+          frameHeight / (2 * Math.tan(T.MathUtils.degToRad(31 / 2))),
+          Math.PI / 2 - phoneTilt,
+          0,
+        )
+      } else {
+        end = screenCenter.clone()
+        // Match the physical panel tilt. On phones frame the square movie
+        // itself, allowing the unoccupied sides of the monitor to run offscreen.
+        const height = Math.max(
+          42,
+          (focus === 'mic' ? 69 : 33) / aspect,
+          Math.min(53, 76 / aspect),
+          size.height < 550 ? 49 : 0,
+        )
+        to = new T.Spherical(
+          height / (2 * Math.tan(T.MathUtils.degToRad(31 / 2))),
+          Math.PI / 2 - panelTilt,
+          0,
+        )
+      }
     } else if (previous.current) {
       end = previous.current.target
       to = previous.current.offset.clone()
@@ -127,11 +239,23 @@ function Director({
         to,
         start: orbit.target.clone(),
         end,
-        started: performance.now() + (watching ? powerDelay : 0),
+        started: performance.now() + (watching && !inserting ? powerDelay : 0),
       }
     }
     invalidate()
-  }, [camera, invalidate, view, distance, watching, aspect, size.height])
+  }, [
+    camera,
+    focus,
+    invalidate,
+    view,
+    distance,
+    drawerOpen,
+    watching,
+    inspecting,
+    inserting,
+    aspect,
+    size.height,
+  ])
   useFrame(() => {
     const t = transition.current,
       orbit = controls.current
@@ -153,7 +277,13 @@ function Director({
   return (
     <OrbitControls
       ref={controls}
-      enabled={!watching}
+      enabled={!watching && !inspecting && !drawerOpen && !focus}
+      mouseButtons={{
+        LEFT: T.MOUSE.ROTATE,
+        MIDDLE: T.MOUSE.DOLLY,
+        RIGHT: T.MOUSE.PAN,
+      }}
+      touches={{ ONE: T.TOUCH.ROTATE, TWO: T.TOUCH.DOLLY_PAN }}
       enablePan
       panSpeed={0.82}
       minPolarAngle={0.015}
@@ -169,7 +299,8 @@ function Director({
         moving.current = true
       }}
       onChange={() => {
-        controls.current?.target.clamp(panMin, panMax)
+        if (!drawerOpen && !transition.current)
+          controls.current?.target.clamp(panMin, panMax)
         if (moving.current) {
           moving.current = false
           onOrbit()
@@ -242,119 +373,531 @@ function ContactShadows({ desk, shelf }: { desk: T.Texture; shelf: T.Texture }) 
 // The top of the invisible steam volume can project over the PS5.
 // Give a visible object behind the mist first refusal for hover and click.
 function targetName(e: ThreeEvent<MouseEvent>) {
+  if (e.object.name === 'directory') return 'laptop'
   if (e.object.name !== 'steam') return e.object.name
   return (
     e.intersections.find(({ object }) => object.name !== 'steam')?.object.name ?? 'coffee'
   )
 }
 
+function fileAt(e: ThreeEvent<MouseEvent>) {
+  if (e.object.name !== 'directory' || !e.uv) return -1
+  const row = Math.floor(((1 - e.uv.y) * 720 - 222) / 75)
+  return e.uv.x * 1280 < 338 && row >= 0 && row < files.length ? row : -1
+}
+
 type DeskActions = {
+  arcade: SunsetRun | null
+  playPad: () => void
+  watchVideo: () => void
+  extras: Discoveries
+  late: boolean
+  sunX: number
+  drawerOpen: boolean
+  flipped: boolean
+  toggleDrawer: () => void
+  flipPhoto: () => void
+  taps: number
+  tapMic: () => void
+  open: boolean
+  toggleCase: () => void
+  phone: PhoneView
+  glyphs: boolean
+  tapPhone: () => void
   onReady: () => void
-  toggleLamp: () => void
   playback: Playback
+  brightness: number
+  fault: number | null
+  lamp: boolean
+  screenLayout: ScreenLayout
+  toggleLamp: () => void
   swap: () => void
+  brew: number
+  refill: () => void
+  jumps: Jump | null
+  horn: number
+  honk: () => void
+  secret: boolean
+  jump: (toy: Toy) => void
 }
 function Scene({
-  day,
-  lamp,
-  swapped,
+  arcade,
+  playPad,
+  watchVideo,
+  extras,
+  late,
+  sunX,
+  drawerOpen,
+  flipped,
+  toggleDrawer,
+  flipPhoto,
+  taps,
+  tapMic,
+  open,
+  toggleCase,
+  phone,
+  glyphs,
+  tapPhone,
   onReady,
-  toggleLamp,
   playback,
+  brightness,
+  lamp,
+  fault,
+  screenLayout,
+  toggleLamp,
   swap,
-}: DeskActions & { day: boolean; lamp: boolean; swapped: boolean }) {
-  const [desk, shelf, cover, ink, atlas] = useTexture([
+  brew,
+  refill,
+  jumps,
+  jump,
+  horn,
+  honk,
+  secret,
+}: DeskActions) {
+  const swapped = screenLayout === 'swapped'
+  const [{ scene: hardware }, { scene: fixture }] = useGLTF(
+    ['/desk-hardware.glb', '/tvarhand.glb'],
+    false,
+  )
+  const [desk, shelf, cover, ink, atlas, desktop] = useTexture([
     '/desk-shadow.png',
     '/shelf-shadow.png',
     '/rdr2-cover.jpg',
     '/wall-ink.webp',
     '/bakedTexture3.jpg',
+    '/zorin.webp',
   ])
-  const { m, clock, monitors, light, wall, led } = useMemo(() => {
+  useLayoutEffect(() => {
+    desktop.colorSpace = T.SRGBColorSpace
+    desktop.anisotropy = 8
+    desktop.needsUpdate = true
+  }, [desktop])
+  const {
+    m,
+    input,
+    frames,
+    drawer,
+    mic,
+    earbuds,
+    spill,
+    game,
+    clock,
+    monitors,
+    cones,
+    reflect,
+    ripple,
+    light,
+    wall,
+    led,
+    dock,
+    resizeTargets,
+  } = useMemo(() => {
     const map = cover.clone()
     map.colorSpace = T.SRGBColorSpace
     map.anisotropy = 8
     const print = ink.clone()
     print.colorSpace = T.SRGBColorSpace
     print.anisotropy = 8
-    return workstation(map, print, atlas)
-  }, [cover, ink, atlas])
+    return workstation(hardware, fixture, map, print, atlas)
+  }, [hardware, fixture, cover, ink, atlas])
   const invalidate = useThree((s) => s.invalidate)
   const gl = useThree((s) => s.gl)
+  const narrow = useThree((s) => s.size.width < 630)
+  useLayoutEffect(() => resizeTargets(narrow), [resizeTargets, narrow])
   const dirty = useRef(true)
+  const sunLight = useRef<T.DirectionalLight>(null)
+  const { wearing, outage, rain, focus, empty } = extras
+  const { folder, meter } = useDisplays(extras)
+  useLayoutEffect(() => {
+    for (const frame of frames) frame.visible = !wearing
+    if (sunLight.current) {
+      sunLight.current.position.x = sunX
+      sunLight.current.shadow.needsUpdate = true
+    }
+    dirty.current = true
+    invalidate()
+  }, [frames, wearing, invalidate, sunX])
+  useLayoutEffect(() => {
+    if (!outage) return
+    // Dim baked highlights along with the live lights. The battery-powered phone
+    // is a separate model, so its rear LEDs keep shining.
+    const restore = new Map<T.Material, () => void>()
+    m.root.traverse((o) => {
+      if (!(o instanceof T.Mesh) || restore.has(o.material)) return
+      const mat = o.material
+      if (mat instanceof T.MeshStandardMaterial) {
+        const old = mat.envMapIntensity
+        mat.envMapIntensity = 0.015
+        restore.set(mat, () => {
+          mat.envMapIntensity = old
+        })
+      } else if (mat instanceof T.MeshBasicMaterial) {
+        const old = mat.color.clone()
+        mat.color.multiplyScalar(0.018)
+        restore.set(mat, () => mat.color.copy(old))
+      }
+    })
+    dirty.current = true
+    invalidate()
+    return () => {
+      for (const fn of restore.values()) fn()
+      dirty.current = true
+      invalidate()
+    }
+  }, [outage, m, invalidate])
+  const { deadline, clockAction, playing, stage } = playback
   useEffect(() => {
     let id: number
     function tick() {
-      clock.update()
-      dirty.current = true
+      clearTimeout(id)
+      const now = Date.now()
+      const left = deadline === null ? null : Math.max(0, deadline - now)
+      clock.update(left === null ? null : Math.ceil(left / 1000))
+      if (outage) clock.dots.color.set(0)
       invalidate()
-      id = window.setTimeout(tick, 60000 - (Date.now() % 60000) + 10)
+      if (left !== 0)
+        id = window.setTimeout(
+          tick,
+          left === null ? 60000 - (now % 60000) + 10 : ((left - 1) % 1000) + 5,
+        )
     }
     tick()
+    document.addEventListener('visibilitychange', tick)
     return () => {
       clearTimeout(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [clock, deadline, invalidate, outage])
+  useEffect(
+    () => () => {
       m.dispose()
       light.sprite.material.dispose()
+    },
+    [m, light],
+  )
+  const reduce = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), [])
+  const travel = useRef({ extension: 0, turn: 0 })
+  useFrame((_, delta) => {
+    const state = travel.current
+    const open = Number(drawerOpen)
+    const turn = Number(flipped)
+    if (state.extension !== open || state.turn !== turn) {
+      const step = reduce.matches ? 1 : Math.min(delta, 0.24)
+      const approach = (from: number, to: number, duration: number) =>
+        to > from
+          ? Math.min(to, from + step / duration)
+          : Math.max(to, from - step / duration)
+      // Lower the print before it reaches the underside of the desk.
+      if (state.extension !== open) {
+        state.extension = approach(state.extension, open, drawerOpen ? 0.71 : 0.82)
+        dirty.current = true
+      }
+      if (!turn || state.extension === 1)
+        state.turn = approach(state.turn, turn, drawerOpen ? 0.62 : 0.26)
+      drawer.pose(
+        T.MathUtils.smootherstep(state.extension, 0, 1),
+        T.MathUtils.smoothstep(state.turn, 0, 1),
+      )
+      invalidate()
     }
-  }, [clock, m, light, invalidate])
+    if (drawerOpen && playing && !reduce.matches)
+      for (const reel of drawer.reels) reel.rotation.z -= delta * 1.8
+  })
+  const envelope = useRef(0)
+  useFrame((_, delta) => {
+    const animate = !outage && playing && stage && !reduce.matches && !document.hidden
+    let bass = 0
+    cones.forEach((move, i) => {
+      move(animate ? stage.meters[i].read() : 0)
+      if (animate) bass += stage.meters[i].level / cones.length
+    })
+    // Let each beat bloom gently and decay more slowly. Keep the room cached.
+    const level = envelope.current
+    envelope.current =
+      outage || reduce.matches || phase !== 'off'
+        ? 0
+        : T.MathUtils.damp(level, bass, bass > level ? 14 : 5, delta)
+    if (envelope.current < 0.001) envelope.current = 0
+    spill.opacity = envelope.current * (0.095 - 0.061 * brightness)
+    spill.visible = spill.opacity > 0
+    if (animate || spill.visible) invalidate()
+  })
   useLayoutEffect(() => {
     dirty.current = true
-    wall.color.set(day ? '#c2bbb3' : '#8c8987')
-    light.bulb.color.set(lamp ? '#ffdb94' : '#b79271')
-    light.bulb.emissiveIntensity = lamp ? 1.65 : 0
-    light.filament.color.set(lamp ? '#fffef3' : '#7f4e34')
-    light.sprite.visible = lamp
+    wall.color.set('#8c8987').lerp(new T.Color('#c2bbb3'), brightness)
     invalidate()
-  }, [light, lamp, invalidate, wall, day])
-  const { phase } = playback
+  }, [invalidate, wall, brightness])
   useEffect(() => {
-    if (phase !== 'off' || gl.domElement.title) {
+    if (!stage || !outage) return
+    const volume = stage.listener.getMasterVolume()
+    stage.listener.setMasterVolume(0)
+    return () => {
+      stage.listener.setMasterVolume(volume)
+    }
+  }, [stage, outage])
+  useLayoutEffect(() => {
+    if (!arcade) return
+    const parts = m.root.children.filter((o) => o.name === 'controller')
+    for (const part of parts) part.visible = false
+    dirty.current = true
+    return () => {
+      for (const part of parts) part.visible = true
+      dirty.current = true
+    }
+  }, [m, arcade])
+  const { phase } = playback
+  const inserting = phase === 'inserting'
+  const animation = useRef({ elapsed: 0, stopMotor: null as null | (() => void) })
+  useLayoutEffect(() => {
+    const state = animation.current
+    state.elapsed = 0
+    game.animate(inserting)
+    if (!inserting) game.pose(0)
+    invalidate()
+    return () => {
+      state.stopMotor?.()
+      state.stopMotor = null
+    }
+  }, [game, inserting, invalidate])
+  useFrame((_, delta) => {
+    if (!inserting || document.hidden) return
+    const state = animation.current
+    // Keep every stage visible even if a frame stalls on a small device.
+    const previous = state.elapsed
+    state.elapsed += Math.min(delta, 0.1)
+    game.pose(state.elapsed)
+    if (playback.muted && state.stopMotor) {
+      state.stopMotor()
+      state.stopMotor = null
+    }
+    if (previous < feedStart && state.elapsed >= feedStart && stage && !playback.muted)
+      state.stopMotor = stage.loadDisc()
+    // Reframe the screen while the empty case folds shut, before frame one.
+    if (previous < discSeated && state.elapsed >= discSeated) playback.seatDisc()
+    if (state.elapsed >= insertionDuration || reduce.matches) playback.finishInsertion()
+    invalidate()
+  })
+  useEffect(() => {
+    if (
+      focus ||
+      outage ||
+      phase !== 'off' ||
+      phone !== 'docked' ||
+      drawerOpen ||
+      gl.domElement.title
+    ) {
       gl.domElement.title = ''
       gl.domElement.style.cursor = ''
     }
-  }, [gl, phase])
+  }, [gl, phase, phone, drawerOpen, focus, outage])
+  const card = useMemo(() => (secret ? joeyCard() : null), [secret])
+  useEffect(() => () => card?.dispose(), [card])
   useLayoutEffect(() => {
     dirty.current = true
     const { screen, code, wallpaper, editorMap } = monitors
-    screen.color.set(phase === 'off' ? '#ffffff' : '#000000')
-    led.color.set(
-      phase === 'off' ? '#293347' : phase === 'starting' ? '#328bff' : '#8bdfff',
+    spill.color.set(swapped ? '#929bff' : '#fe8cc4')
+    screen.color.set(
+      phase === 'off' && !outage ? (late ? '#ffd4aa' : '#ffffff') : '#000000',
     )
-    screen.map = swapped ? editorMap : wallpaper
-    code.map = swapped ? wallpaper : editorMap
+    code.color.set(outage ? '#000000' : late ? '#ffdab6' : '#ffffff')
+    led.color.set(
+      arcade
+        ? '#409bff'
+        : phase === 'off'
+          ? '#293347'
+          : phase === 'starting' || inserting
+            ? '#328bff'
+            : '#8bdfff',
+    )
+    screen.map =
+      arcade?.texture ?? meter ?? card ?? (swapped ? editorMap : wallpaper.texture)
+    const home = screenLayout === 'desktop' ? desktop : editorMap
+    code.map = folder ?? (focus === 'usb' || swapped ? wallpaper.texture : home)
+    reflect(phase === 'off' && !outage && !meter && !arcade)
     invalidate()
-  }, [monitors, swapped, invalidate, phase, led])
+    return () => {
+      // Keep both original textures reachable for model disposal.
+      screen.map = wallpaper.texture
+      code.map = editorMap
+    }
+  }, [
+    arcade,
+    monitors,
+    desktop,
+    screenLayout,
+    swapped,
+    invalidate,
+    phase,
+    led,
+    reflect,
+    card,
+    inserting,
+    spill,
+    focus,
+    folder,
+    meter,
+    outage,
+    late,
+  ])
+  const animateWallpaper =
+    !arcade &&
+    phase === 'off' &&
+    phone === 'docked' &&
+    !drawerOpen &&
+    (!secret || swapped) &&
+    !outage &&
+    focus !== 'mic' &&
+    focus !== 'fortune'
+  useEffect(() => {
+    if (!animateWallpaper) return
+    // Pixel art only needs a few frames per second, even after the coffee cools.
+    let timer: number
+    function schedule() {
+      clearInterval(timer)
+      if (document.hidden || reduce.matches) return
+      timer = window.setInterval(() => {
+        monitors.wallpaper.update(performance.now() / 1000)
+        invalidate()
+      }, 100)
+    }
+    schedule()
+    document.addEventListener('visibilitychange', schedule)
+    reduce.addEventListener('change', schedule)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', schedule)
+      reduce.removeEventListener('change', schedule)
+    }
+  }, [animateWallpaper, monitors, reduce, invalidate])
   function pick(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation()
-    if (e.delta > 5) return
+    if (e.delta > 5 || phone !== 'docked' || outage) return
+    if (focus) {
+      if (focus === 'usb' && e.object.name === 'directory') {
+        const file = fileAt(e)
+        if (extras.file === 2) extras.setFile(0)
+        else if (file !== -1) extras.setFile(file)
+      }
+      return
+    }
     const name = targetName(e)
+    if (drawerOpen) {
+      gl.domElement.title = ''
+      if (name === 'drawer') toggleDrawer()
+      if (name === 'photo') flipPhoto()
+      if (name === 'usb') {
+        toggleDrawer()
+        extras.usb()
+      }
+      if (name === 'tape') playback.toggleSound()
+      if (name === 'key') location.hash = '#room'
+      return
+    }
+    if (name === 'drawer' && phase === 'off') toggleDrawer()
     if (name === 'lamp') toggleLamp()
     if (name === 'ps5') playback.power()
     if (phase !== 'off') {
       if (name === 'monitor') playback.toggleVideo()
       return
     }
-    if (name === 'coffee') playback.greet()
-    if (name === 'keyboard') playback.sample()
+    if (name === 'controller') playPad()
+    if (name === 'figure' || name === 'plush') jump(name)
+    if (name === 'bus') honk()
+    if (name === 'coffee') empty ? extras.read() : refill()
+    if (name === 'notes') extras.book.setOpen(true)
+    if (name === 'glasses') extras.setWearing(!wearing)
+    if (name === 'keyboard') playback.sample(e.point)
+    if (name === 'mouse') playback.clickMouse()
+    if (name === 'mic') tapMic()
+    if (name === 'earbuds') toggleCase()
+    if (name === 'insert') playback.insert()
+    if (name === 'clock') playback.pomodoro()
     if (name === 'monitor' || name === 'laptop') swap()
   }
   return (
     <>
+      {arcade && (
+        <PlayablePad
+          hardware={hardware}
+          game={arcade}
+          wallpaper={monitors.wallpaper.texture}
+          playback={playback}
+          watchVideo={watchVideo}
+        />
+      )}
       <ContactShadows desk={desk} shelf={shelf} />
-      <DeskRenderer onReady={onReady} dirty={dirty} watching={phase !== 'off'} />
-      <Steam day={day} />
-      <Media playback={playback} glow={m.glow} />
+      <DeskRenderer
+        onReady={onReady}
+        dirty={dirty}
+        watching={(phase !== 'off' && !inserting) || phone !== 'docked'}
+      />
+      <ShelfEffects root={m.root} glow={m.glow} jump={jumps} horn={horn} dirty={dirty} />
+      <Feedback
+        input={input}
+        dirty={dirty}
+        typing={playback.typing}
+        mouseTap={playback.mouseTap}
+        mic={mic}
+        earbuds={earbuds}
+        glow={m.glow}
+        taps={taps}
+        open={open}
+        reduce={reduce}
+      />
+      <Air
+        rain={rain && !outage && phase === 'off' && phone === 'docked'}
+        dustPosition={light.sprite.position}
+        dust={lamp && phase === 'off' && phone === 'docked'}
+        glow={m.glow}
+      />
+      <Paper extras={extras} />
+      <Steam
+        empty={empty}
+        root={m.root}
+        ripple={ripple}
+        day={brightness > 0.45}
+        brew={brew}
+      />
+      <Phone
+        outage={outage}
+        stage={stage}
+        quiet={phase !== 'off' || drawerOpen || outage || !!focus}
+        dock={dock}
+        view={phone}
+        glyphs={glyphs}
+        dirty={dirty}
+        onTap={tapPhone}
+      />
+      <Media playback={playback} glow={m.glow} outage={outage} />
+      <pointLight
+        layers={roomLights}
+        position={[-3, 32, -17]}
+        color={swapped || phase !== 'off' ? '#929bff' : '#fe8cc4'}
+        intensity={outage ? 0 : (920 - brightness * 540) * (late ? 0.6 : 1)}
+        distance={53}
+      />
+      <pointLight
+        layers={roomLights}
+        position={[54, 23, 3]}
+        color={swapped ? '#fe8cc4' : '#928fff'}
+        intensity={outage ? 0 : 185 - brightness * 85}
+        distance={26}
+      />
       <hemisphereLight
+        layers={roomLights}
         args={[
-          day ? '#fff9f0' : '#c3d6e8',
-          day ? '#e1e2f5' : '#a69b91',
-          day ? 2.1 : 0.88,
+          new T.Color('#c3d6e8').lerp(new T.Color('#fff9f0'), brightness),
+          new T.Color('#a69b91').lerp(new T.Color('#e1e2f5'), brightness),
+          outage ? 0.044 : late ? 0.56 : 0.88 + 1.22 * brightness,
         ]}
       />
       <directionalLight
-        position={[90, 120, 54]}
-        color={day ? '#fff2d6' : '#d1dff6'}
-        intensity={day ? 2.14 : 1.04}
+        layers={roomLights}
+        ref={sunLight}
+        position-y={120}
+        position-z={54}
+        color={new T.Color('#d1dff6').lerp(new T.Color('#fff2d6'), brightness)}
+        intensity={outage ? 0.035 : late ? 0.66 : 1.04 + 1.1 * brightness}
         castShadow
         shadow-autoUpdate={false}
         shadow-needsUpdate
@@ -368,11 +911,15 @@ function Scene({
         shadow-normalBias={0.12}
         shadow-radius={7}
       />
-      <pointLight
-        position={[62.4, 42, -30]}
-        intensity={lamp ? 3800 : 0}
-        color="#ff9a42"
-        distance={111}
+      <Lamp
+        light={light}
+        on={lamp}
+        late={late}
+        outage={outage}
+        fault={fault}
+        reduce={reduce}
+        dirty={dirty}
+        layers={roomLights}
       />
       {/* biome-ignore lint/a11y/noStaticElementInteractions: This is a Three.js Group. The same actions have DOM buttons in DeskViewer. */}
       <primitive
@@ -380,33 +927,53 @@ function Scene({
         onClick={pick}
         onPointerMove={(e: ThreeEvent<PointerEvent>) => {
           e.stopPropagation()
+          if (focus === 'usb') {
+            const label =
+              extras.file === 2 && e.object.name === 'directory'
+                ? 'Back to directory'
+                : files[fileAt(e)]
+            gl.domElement.title = label ?? ''
+            gl.domElement.style.cursor = label ? 'pointer' : ''
+            return
+          }
+          if (phone !== 'docked' || focus || outage) return
           const name = targetName(e)
-          gl.domElement.style.cursor = name ? 'pointer' : ''
-          if (name === 'coffee') {
-            gl.domElement.title = "How you doin'?"
+          if (drawerOpen || (name === 'drawer' && phase === 'off')) {
+            const actions: Record<string, string> = {
+              drawer: drawerOpen ? 'Close drawer' : 'Open secret drawer',
+              photo: flipped ? 'Put photo back' : 'Flip photo',
+              key: 'Visit original room',
+              usb: 'Explore mystery USB',
+              tape: playing ? 'Pause tape' : 'Play Ambient Gold',
+            }
+            gl.domElement.title = actions[name] ?? ''
+            gl.domElement.style.cursor = actions[name] ? 'pointer' : ''
             return
           }
-          if (name === 'ps5') {
-            gl.domElement.title = 'Turn on PS5'
-            return
-          }
-          if (phase !== 'off') {
-            gl.domElement.title =
-              name === 'monitor'
-                ? phase === 'playing'
-                  ? 'Pause video'
-                  : 'Play video'
+          const hint =
+            phase === 'off'
+              ? name === 'lamp' && fault !== null
+                ? 'Replace blown bulb'
+                : name === 'coffee' && empty
+                  ? 'Read coffee fortune'
+                  : name === 'glasses' && wearing
+                    ? 'Remove glasses'
+                    : name === 'clock'
+                      ? clockAction
+                      : name === 'earbuds'
+                        ? earAction(open)
+                        : secret && (name === 'monitor' || name === 'laptop')
+                          ? 'Dismiss Joey’s message'
+                          : hints[name]
+              : name === 'monitor'
+                ? inserting
+                  ? 'Skip insertion'
+                  : phase === 'playing'
+                    ? 'Pause video'
+                    : 'Play video'
                 : ''
-            return
-          }
-          gl.domElement.title =
-            name === 'lamp'
-              ? 'Switch lamp'
-              : name === 'keyboard'
-                ? 'Play keyboard sample'
-                : name
-                  ? 'Swap screens'
-                  : ''
+          gl.domElement.title = hint ?? ''
+          gl.domElement.style.cursor = hint ? 'pointer' : ''
         }}
         onPointerOut={() => {
           gl.domElement.style.cursor = ''
@@ -417,24 +984,195 @@ function Scene({
   )
 }
 
+function earAction(open: boolean) {
+  return `${open ? 'Close' : 'Open'} Nothing Ear (a) case`
+}
+
 export function DeskViewer() {
   const [ready, setReady] = useState(false)
   const playback = usePlayback()
   const { phase, playing, muted, stop } = playback
   const watching = phase !== 'off'
+  const [drawerView, setDrawerView] = useState<'closed' | 'open' | 'photo'>('closed')
+  const drawerOpen = drawerView !== 'closed'
+  const flipped = drawerView === 'photo'
+  function toggleDrawer() {
+    void playback.cue(drawerOpen ? 'drawerClose' : 'drawerOpen')
+    setDrawerView(drawerOpen ? 'closed' : 'open')
+  }
+  const flipPhoto = () => setDrawerView(flipped ? 'open' : 'photo')
+  const [micTaps, setMicTaps] = useState(0)
+  function tapMic() {
+    extras.mic.offer()
+    void playback.cue('mic')
+    setMicTaps((n) => n + 1)
+  }
+  const [caseOpen, setCaseOpen] = useState(false)
+  const toggleCase = () => setCaseOpen((v) => !v)
+  const [phone, setPhone] = useState<PhoneView>('docked')
+  const [glyphs, setGlyphs] = useState(true)
+  const inspecting = phone !== 'docked'
+  const flip = () => setPhone(phone === 'front' ? 'back' : 'front')
+  function toggleGlyphs() {
+    if (!glyphs) void playback.cue('phone')
+    setGlyphs((v) => !v)
+  }
+  function tapPhone() {
+    if (watching || drawerOpen || extras.outage || extras.focus) return
+    if (phone === 'docked') void playback.cue('phone')
+    if (phone === 'back') toggleGlyphs()
+    else flip()
+  }
+  const closeView = useEffectEvent(() => {
+    if (drawerOpen) toggleDrawer()
+    else if (inspecting) setPhone('docked')
+    else stop()
+  })
   useEffect(() => {
-    if (!watching) return
+    if (!watching && !inspecting && !drawerOpen) return
     function onEscape(e: KeyboardEvent) {
-      if (e.key === 'Escape') stop()
+      if (e.key === 'Escape') closeView()
     }
     window.addEventListener('keydown', onEscape)
     return () => window.removeEventListener('keydown', onEscape)
-  }, [watching, stop])
-  const [swapped, setSwapped] = useState(false)
-  const toggleLamp = () => setLamp((v) => !v)
-  const swap = () => setSwapped((v) => !v)
-  const [day, setDay] = useState(true)
-  const [lamp, setLamp] = useState(false)
+  }, [watching, inspecting, drawerOpen])
+  const [screenLayout, setScreenLayout] = useState<ScreenLayout>('desktop')
+  const [secret, setSecret] = useState(0)
+  const taps = useRef<number[]>([])
+  useEffect(() => {
+    if (!secret) return
+    const timer = window.setTimeout(() => setSecret(0), 4500)
+    return () => clearTimeout(timer)
+  }, [secret])
+  useEffect(() => {
+    if (watching || inspecting || drawerOpen) {
+      taps.current = []
+      setSecret(0)
+    }
+  }, [watching, inspecting, drawerOpen])
+  function swap() {
+    if (secret) setSecret(0)
+    else setScreenLayout((v) => (v === 'swapped' ? 'editor' : 'swapped'))
+  }
+  const sun = useSun()
+  const [manual, setManual] = useState<boolean | null>(null)
+  const [brew, setBrew] = useState(Date.now)
+  const busy = watching || inspecting || drawerOpen
+  const extras = useDiscoveries(busy, brew)
+  const { outage, focus } = extras
+  const arcade = useMemo(() => (focus === 'arcade' ? new SunsetRun() : null), [focus])
+  useEffect(() => () => arcade?.texture.dispose(), [arcade])
+  function playPad() {
+    playback.startArcade()
+    extras.arcade()
+  }
+  function watchVideo() {
+    extras.close()
+    playback.power()
+  }
+  const [lateOverride, setLateOverride] = useState<boolean | null>(null)
+  const late = lateOverride ?? (manual === null && sun.late)
+  const brightness = late
+    ? 0
+    : (manual === null ? sun.light : Number(manual)) * (extras.rain ? 0.53 : 1)
+  const day = brightness > 0.45
+  const [lampOverride, setLampOverride] = useState<boolean | null>(null)
+  const [fault, setFault] = useState<number | null>(null)
+  const lastSwitch = useRef(-Infinity)
+  const lamp = !outage && fault === null && (lampOverride ?? !day)
+  function resetLamp() {
+    lastSwitch.current = -Infinity
+    setFault(null)
+    setLampOverride(null)
+  }
+  function toggleLamp() {
+    const now = performance.now()
+    void playback.cue(lamp ? 'off' : 'on')
+    if (fault !== null) {
+      resetLamp()
+      setLampOverride(true)
+      return
+    }
+    if (now - lastSwitch.current < 2500) {
+      lastSwitch.current = -Infinity
+      setFault(now)
+      playback.zap()
+      return
+    }
+    lastSwitch.current = now
+    setLampOverride(!lamp)
+  }
+
+  function refill() {
+    setBrew(Date.now())
+    playback.greet()
+    const time = performance.now()
+    taps.current = taps.current.filter((t) => time - t < 3000)
+    taps.current.push(time)
+    if (taps.current.length === 3) {
+      taps.current = []
+      setSecret(time)
+    }
+  }
+  const [horn, setHorn] = useState(0)
+  function honk() {
+    const time = performance.now()
+    if (horn && time - horn < 640) return
+    setHorn(time)
+    playback.honk()
+  }
+  const [jumps, setJumps] = useState<Jump | null>(null)
+  // Pointer events can arrive before the next canvas render on a double tap.
+  const lastTap = useRef<Jump | null>(null)
+  function jump(toy: Toy) {
+    const time = performance.now()
+    const prev = lastTap.current
+    if (jumps?.trick && time - jumps.start < 1400) return
+    const together =
+      !!prev &&
+      !prev.together &&
+      !prev.trick &&
+      prev.first !== toy &&
+      time - prev.start < 2000
+    const trick = prev?.first === toy && time - prev.start < 860
+    const next = {
+      first: toy,
+      start: time,
+      together,
+      trick,
+      swapped: !!jumps?.swapped !== trick,
+    }
+    lastTap.current = next
+    setJumps(next)
+    playback.squeak(toy === 'plush', together)
+  }
+  const prank = useEffectEvent(() => {
+    if (
+      document.hidden ||
+      busy ||
+      extras.focus ||
+      extras.outage ||
+      extras.book.open ||
+      extras.menu ||
+      extras.mic.state
+    )
+      return
+    const start = performance.now()
+    if (jumps && start - jumps.start < 2000) return
+    setJumps({
+      first: 'figure',
+      start,
+      together: false,
+      trick: true,
+      swapped: !jumps?.swapped,
+    })
+  })
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) prank()
+    }, 75000)
+    return () => clearInterval(timer)
+  }, [])
   const [view, setView] = useState({ index: 0 })
   const [free, setFree] = useState(false)
   const [full, setFull] = useState(false)
@@ -447,6 +1185,7 @@ export function DeskViewer() {
     setFree(false)
     setView({ index })
   }
+  const normal = !busy && !focus && !outage
   const audible = watching ? !muted : playing
   const audioLabel = watching
     ? muted
@@ -474,67 +1213,154 @@ export function DeskViewer() {
           camera={{ position: [0, 78, 185], fov: 31, near: 3.5, far: 2000 }}
         >
           <color attach="background" args={['#27203c']} />
-          <Director watching={watching} view={view} onOrbit={() => setFree(true)} />
+          <Director
+            focus={focus}
+            drawerOpen={drawerOpen}
+            inspecting={inspecting}
+            watching={watching}
+            inserting={playback.closeUp}
+            view={view}
+            onOrbit={() => setFree(true)}
+          />
           <Scene
+            arcade={arcade}
+            playPad={playPad}
+            watchVideo={watchVideo}
+            extras={extras}
+            late={late}
+            sunX={sun.x}
+            drawerOpen={drawerOpen}
+            flipped={flipped}
+            toggleDrawer={toggleDrawer}
+            flipPhoto={flipPhoto}
+            taps={micTaps}
+            tapMic={tapMic}
+            open={caseOpen}
+            toggleCase={toggleCase}
+            phone={phone}
+            glyphs={glyphs}
+            tapPhone={tapPhone}
             onReady={() => setReady(true)}
-            day={day}
+            brightness={brightness}
             lamp={lamp}
+            fault={fault}
             toggleLamp={toggleLamp}
             swap={swap}
-            swapped={swapped}
+            screenLayout={screenLayout}
+            brew={brew}
+            refill={refill}
+            horn={horn}
+            honk={honk}
+            secret={!!secret}
+            jumps={jumps}
+            jump={jump}
             playback={playback}
           />
         </Canvas>
         <div className="shading" />
-        <header>
-          <div className="utilities">
-            <div className="glass modes">
-              {[Sun, Moon].map((Icon, i) => (
-                <button
-                  type="button"
-                  key={i ? 'night' : 'day'}
-                  aria-label={i ? 'Night' : 'Day'}
-                  title={i ? 'Night' : 'Day'}
-                  aria-pressed={i === Number(!day)}
-                  onClick={() => {
-                    setDay(!i)
-                    setLamp(Boolean(i))
+        {extras.wearing && <Lenses />}
+        <Guestbook open={extras.book.open} onOpenChange={extras.book.setOpen} />
+        {normal && <MicrophoneOffer mic={extras.mic} />}
+        {!outage && !arcade && (
+          <header>
+            <div className="utilities">
+              {normal && (
+                <Atmosphere
+                  extras={extras}
+                  late={late}
+                  toggleLate={() => {
+                    setLateOverride(!late)
+                    resetLamp()
                   }}
-                >
-                  <Icon />
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="glass"
-              aria-label={audioLabel}
-              title={audioLabel}
-              onClick={playback.toggleSound}
-            >
-              <Sound />
-            </button>
-            {document.fullscreenEnabled && (
+                />
+              )}
+              <div className="glass modes">
+                {[Sun, Moon].map((Icon, i) => (
+                  <button
+                    type="button"
+                    key={i ? 'night' : 'day'}
+                    aria-label={i ? 'Night' : 'Day'}
+                    title={manual === !i ? 'Resume Tehran daylight' : i ? 'Night' : 'Day'}
+                    aria-pressed={i === Number(!day)}
+                    onClick={() => {
+                      setLateOverride(null)
+                      setManual(manual === !i ? null : !i)
+                      resetLamp()
+                    }}
+                  >
+                    <Icon />
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 className="glass"
-                title={full ? 'Exit fullscreen' : 'Fullscreen'}
-                aria-label={full ? 'Exit fullscreen' : 'Fullscreen'}
-                onClick={() =>
-                  full
-                    ? document.exitFullscreen()
-                    : document.documentElement.requestFullscreen()
-                }
+                aria-label={audioLabel}
+                title={audioLabel}
+                onClick={playback.toggleSound}
               >
-                <Expand />
+                <Sound />
               </button>
-            )}
-          </div>
-        </header>
-        {!watching && (
+              {document.fullscreenEnabled && (
+                <button
+                  type="button"
+                  className="glass"
+                  title={full ? 'Exit fullscreen' : 'Fullscreen'}
+                  aria-label={full ? 'Exit fullscreen' : 'Fullscreen'}
+                  onClick={() =>
+                    full
+                      ? document.exitFullscreen()
+                      : document.documentElement.requestFullscreen()
+                  }
+                >
+                  <Expand />
+                </button>
+              )}
+            </div>
+          </header>
+        )}
+        {normal && (
           <div className="desk-actions">
-            <button type="button" className="glass" onClick={playback.greet}>
+            <button
+              type="button"
+              className="glass"
+              onClick={() => extras.book.setOpen(true)}
+            >
+              Open guestbook
+            </button>
+            <button
+              type="button"
+              className="glass"
+              onClick={() => extras.setWearing(!extras.wearing)}
+            >
+              Try on glasses
+            </button>
+            <button type="button" className="glass" onClick={toggleDrawer}>
+              Open secret drawer
+            </button>
+            <button type="button" className="glass" onClick={tapMic}>
+              Tap microphone
+            </button>
+            <button type="button" className="glass" onClick={toggleCase}>
+              {earAction(caseOpen)}
+            </button>
+            <button type="button" className="glass" onClick={tapPhone}>
+              Inspect Nothing Phone (1)
+            </button>
+            <button type="button" className="glass" onClick={refill}>
               Play Joey’s greeting
+            </button>
+            <button type="button" className="glass" onClick={honk}>
+              Honk the school bus
+            </button>
+            <button type="button" className="glass" onClick={playback.clickMouse}>
+              Click Xiaomi mouse
+            </button>
+            <button type="button" className="glass" onClick={playback.insert}>
+              Insert Red Dead Redemption II disc
+            </button>
+            <button type="button" className="glass" onClick={playPad}>
+              Play PS5 controller
             </button>
             <button type="button" className="glass" onClick={playback.power}>
               Turn on PS5
@@ -545,17 +1371,103 @@ export function DeskViewer() {
               aria-pressed={lamp}
               onClick={toggleLamp}
             >
-              Desk lamp
+              {fault !== null ? 'Replace blown bulb' : 'Desk lamp'}
             </button>
             <button type="button" className="glass" onClick={swap}>
-              Swap screens
+              {secret ? 'Dismiss Joey’s message' : 'Swap screens'}
             </button>
-            <button type="button" className="glass" onClick={playback.sample}>
-              Play keyboard sample
+            <button type="button" className="glass" onClick={playback.pomodoro}>
+              {playback.clockAction}
+            </button>
+            <button type="button" className="glass" onClick={() => playback.sample()}>
+              Play typing sound
+            </button>
+            <button type="button" className="glass" onClick={() => jump('figure')}>
+              Make Pikachu jump
+            </button>
+            <button type="button" className="glass" onClick={() => jump('plush')}>
+              Make the plush jump
             </button>
           </div>
         )}
-        {watching ? (
+        {drawerOpen && (
+          <div className="desk-actions">
+            <button
+              type="button"
+              className="glass"
+              onClick={() => {
+                location.hash = '#room'
+              }}
+            >
+              Use key to visit original room
+            </button>
+          </div>
+        )}
+        {outage ? (
+          <footer className="cinema">
+            <div className="glass angles">
+              <button type="button" onClick={extras.close}>
+                <Power />
+                Restore power
+              </button>
+            </div>
+          </footer>
+        ) : arcade ? (
+          <ArcadeBar game={arcade} watchVideo={watchVideo} close={extras.close} />
+        ) : focus ? (
+          <FocusControls extras={extras} refill={refill} />
+        ) : drawerOpen ? (
+          <footer className="cinema drawer-controls">
+            <span className="drawer-description" aria-live="polite">
+              {flipped
+                ? 'A little secret. Tap the mug three times.'
+                : 'The drawer holds a sunset photo, a USB drive, an Ambient Gold cassette and a key to the original room.'}
+            </span>
+            <div className="glass angles">
+              <button
+                type="button"
+                onClick={() => {
+                  toggleDrawer()
+                  extras.usb()
+                }}
+              >
+                USB
+              </button>
+              <button type="button" onClick={flipPhoto}>
+                <FlipHorizontal />
+                {flipped ? 'Put back' : 'Flip photo'}
+              </button>
+              <button type="button" onClick={playback.toggleSound}>
+                {playing ? <Pause /> : <Play />}
+                {playing ? 'Pause tape' : 'Play tape'}
+              </button>
+              <i />
+              <button type="button" aria-label="Close drawer" onClick={toggleDrawer}>
+                <X /> Close
+              </button>
+            </div>
+          </footer>
+        ) : inspecting ? (
+          <footer className="cinema phone-controls">
+            <div className="glass angles">
+              <button type="button" onClick={flip}>
+                <FlipHorizontal />
+                Flip
+              </button>
+              {phone === 'back' && (
+                <button type="button" aria-pressed={glyphs} onClick={toggleGlyphs}>
+                  <Zap />
+                  Glyphs
+                </button>
+              )}
+              <i />
+              <button type="button" onClick={() => setPhone('docked')}>
+                <X />
+                Close
+              </button>
+            </div>
+          </footer>
+        ) : watching ? (
           <footer className="cinema">
             <div className="glass angles">
               <button
@@ -564,13 +1476,15 @@ export function DeskViewer() {
                 onClick={playback.toggleVideo}
               >
                 {phase === 'playing' ? <Pause /> : <Play />}
-                {phase === 'starting'
-                  ? 'Starting PS5…'
-                  : phase === 'playing'
-                    ? 'Pause video'
-                    : phase === 'error'
-                      ? 'Retry video'
-                      : 'Play video'}
+                {phase === 'inserting'
+                  ? 'Skip insertion'
+                  : phase === 'starting'
+                    ? 'Starting PS5…'
+                    : phase === 'playing'
+                      ? 'Pause video'
+                      : phase === 'error'
+                        ? 'Retry video'
+                        : 'Play video'}
               </button>
               <i />
               <button type="button" onClick={stop}>
@@ -585,7 +1499,8 @@ export function DeskViewer() {
               <Mouse />
               Drag to rotate <span />{' '}
               <span className="scroll">
-                Scroll to zoom<span className="pan"> · Right-drag to pan</span>
+                Scroll to zoom
+                <span className="pan"> · Right-drag to pan</span>
               </span>
               <span className="pinch">Pinch to zoom</span>
             </div>

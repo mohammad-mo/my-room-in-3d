@@ -1,1 +1,36 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant data-open (&[data-state="open"]);
+@custom-variant data-closed (&[data-state="closed"]);
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
+@custom-variant data-checked (&[data-state="checked"]);
+
+@theme inline {
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-ring: var(--ring);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-destructive: var(--destructive);
+}
+
+:root {
+  --background: #131020;
+  --popover: #1c182c;
+  --foreground: #faf8ff;
+  --primary: #c5b3ff;
+  --primary-foreground: #211738;
+  --muted: #443b5c;
+  --muted-foreground: #cfc7e0;
+  --border: #ffffff42;
+  --ring: #cdbbff;
+  --destructive: #ffb9ab;
+}

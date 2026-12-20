@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as T from 'three'
 import { coaster, coffeeHeight } from './coffee'
 import { effects } from './render'
@@ -34,6 +34,7 @@ precision highp sampler3D;
 uniform mat4 projectionMatrix;
 uniform sampler3D field;
 uniform float time;
+uniform float heat;
 uniform vec3 tint;
 varying vec3 local;
 varying vec3 eye;
@@ -93,6 +94,7 @@ void main(){
    p+=dir*stepSize;
  }
  float alpha=1.-exp(-.56*sum*stepSize);
+ alpha*=heat;
  if(alpha<.001)discard;
  // Depth-test at the centre of the visible mist, not at the back of the box.
  vec3 offset=local-eye+dir*(stepSize*moment/sum);
@@ -102,13 +104,33 @@ void main(){
  #include <colorspace_fragment>
 }`
 
-export function Steam({ day }: { day: boolean }) {
+export function Steam({
+  day,
+  empty,
+  brew,
+  root,
+  ripple,
+}: {
+  empty: boolean
+  day: boolean
+  brew: number
+  root: T.Group
+  ripple: T.Uniform<number>
+}) {
+  const liquid = useMemo(
+    () =>
+      root.children.find((o) => o instanceof T.Mesh && o.material.name === 'espresso'),
+    [root],
+  )
+  const steamTarget = useMemo(() => root.getObjectByName('steam'), [root])
+  const refill = useRef({ brew, from: 0, tapped: false })
   const mesh = useRef<T.Mesh<T.BoxGeometry, T.ShaderMaterial>>(null)
   const invalidate = useThree((s) => s.invalidate)
   const uniforms = useMemo(
     () => ({
       field: { value: flowField() },
       time: { value: 0 },
+      heat: { value: 1 },
       tint: { value: new T.Color() },
     }),
     [],
@@ -117,6 +139,11 @@ export function Steam({ day }: { day: boolean }) {
     uniforms.tint.value.set(day ? '#fcfbf9' : '#c1cde0')
     invalidate()
   }, [day, invalidate, uniforms])
+  useLayoutEffect(() => {
+    if (refill.current.brew !== brew)
+      refill.current = { brew, from: liquid?.position.y ?? 0, tapped: true }
+    invalidate()
+  }, [brew, invalidate, liquid])
   const animated = useRef(false)
   useEffect(() => {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -136,7 +163,25 @@ export function Steam({ day }: { day: boolean }) {
   const frustum = useMemo(() => new T.Frustum(), [])
   const projection = useMemo(() => new T.Matrix4(), [])
   useFrame(({ camera }, delta) => {
-    if (!animated.current || !mesh.current) return
+    if (!mesh.current) return
+    const age = empty ? 180 : T.MathUtils.clamp((Date.now() - brew) / 1000, 0, 180)
+    if (liquid) {
+      // Drop the surface in tiny increments without forcing a full desk
+      // render on every frame of the steam. Top it up on the next tap.
+      const level =
+        age < 0.8 && animated.current
+          ? refill.current.from * (1 - T.MathUtils.smootherstep(age, 0, 0.8))
+          : -Math.floor(age / 6) * 0.055 - 5.84 * T.MathUtils.smoothstep(age, 100, 180)
+      liquid.position.y = level
+      liquid.visible = age < 180
+    }
+    ripple.value = refill.current.tapped && animated.current && age < 1.9 ? age : 0
+    if (refill.current.tapped && animated.current && age < 1.9) invalidate()
+    mesh.current.material.uniforms.heat.value = 1 - T.MathUtils.smoothstep(age, 10, 180)
+    mesh.current.visible = age < 180
+    // Stop clicks on empty air once the last wisps have disappeared.
+    if (steamTarget) steamTarget.layers.set(mesh.current.visible ? 0 : 1)
+    if (!animated.current || age >= 180) return
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )

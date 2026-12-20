@@ -26,6 +26,7 @@ export function glasses(m: Model) {
     0,
   ).rotation.x = flat
   const frame = group(cloth, 0, 1.36, 0)
+  frame.name = 'frames'
   frame.rotation.x = flat
   const acetate = translucent('#f7edda', 0.35)
   const lens = translucent('#455cd6', 0.175)
@@ -83,6 +84,7 @@ export function glasses(m: Model) {
     if (s < 0) m.plane(frame, stamp, -3, 1.798, z + 0.169, 3.54, 0.192).rotation.z = 0.041
   }
   m.mesh(frame, sheet(outline, 0.369, 0.052, 5), acetate, 0, 0, 0)
+  return lens
 }
 
 export function nothingEar(m: Model) {
@@ -94,17 +96,14 @@ export function nothingEar(m: Model) {
   const clear = translucent('#9ca7b1', 0.138)
   const smoke = translucent('#4c5362', 0.393)
   const steel = solid('#8e9198', 0.22, 0.67)
-  // Flat smoked base, recessed earphone tray and closed, clear lid.
+  // Smoked base and recessed earphone tray stay in the static batch.
   m.mesh(box, plate(6.32, 4.78, 1.07, 1.33, 0.247), smoke, 0, 0, 0.667)
   m.mesh(box, plate(5.98, 4.42, 1.53, 1.22, 0.18), graphite, 0, 0, 0.75)
   m.mesh(box, plate(5.57, 3.94, 1.18, 0.68, 0.13), gloss, 0, 0, 1.083)
   const lip = rounded(6.15, 4.65, 0.95)
   lip.holes.push(rounded(5.93, 4.43, 1.09))
   m.mesh(box, sheet(lip, 0.141, 0.032), steel, 0, 0, 1.32)
-  m.mesh(box, plate(6.32, 4.79, 1.04, 1.004, 0.243), clear, 0, 0, 1.828)
   m.box(box, gloss, 0, 2.238, 1.277, 2.03, 0.31, 0.48, 0.12)
-  m.box(box, smoke, 0, -2.245, 1.42, 1.32, 0.36, 0.53, 0.105)
-  m.ball(box, lit('#fffafa'), -2.09, -1.345, 1.426, 0.05)
   m.ring(box, graphite, 2.04, -1.339, 1.431, 0.273, 0.024)
   const label = print('NOTHING ear (a)', '#a2a3aa', 400, true)
   for (const s of [-1, 1]) {
@@ -138,5 +137,30 @@ export function nothingEar(m: Model) {
     m.box(bud, steel, s * 0.2, 0.04, 0.554, 0.14, 0.181, 0.067, 0.024)
     m.plane(bud, label, -s * 0.079, -0.505, 0.603, 1.38, 0.139).rotation.z =
       (s * Math.PI) / 2
+  }
+  return function attachLid(hit: T.Material) {
+    const base = group(m.root)
+    base.position.copy(box.position)
+    base.quaternion.copy(box.quaternion)
+    const target = m.box(base, hit, 0, 0, 1.1, 7.3, 5.2, 2.7)
+    const hinge = group(base, 0, 2.238, 1.4)
+    const lid = group(hinge, 0, -2.238, 0)
+    // Thin clear roof, molded edge and latch all pivot about the rear pin.
+    m.mesh(lid, plate(6.32, 4.79, 1.04, 0.17, 0.075), clear, 0, 0, 0.86)
+    const rim = rounded(6.23, 4.7, 1)
+    rim.holes.push(rounded(5.96, 4.43, 0.87))
+    m.mesh(lid, sheet(rim, 0.83, 0.04), translucent('#c5d6e1', 0.34), 0, 0, 0.39)
+    m.box(lid, smoke, 0, -2.245, 0.02, 1.32, 0.36, 0.53, 0.105)
+    m.cylinder(hinge, steel, 0, 0, 0, 0.14, 2.37).rotation.z = Math.PI / 2
+    const status = lit('#595e62')
+    m.ball(base, status, -2.09, -1.345, 1.45, 0.075)
+    // Keep a pickable surface on the raised lid as well as the tray.
+    const lidTarget = m.box(lid, hit, 0, 0, 0.53, 6.32, 4.79, 0.93)
+    target.name = lidTarget.name = 'earbuds'
+    base.traverse((part) => {
+      part.castShadow = false
+      if (part instanceof T.Mesh && part.material !== hit) part.layers.set(1)
+    })
+    return { hinge, target, status }
   }
 }
