@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Box,
   FlipHorizontal,
+  KeyRound,
   Layers,
   Maximize,
   Minimize,
@@ -30,6 +31,7 @@ import {
   useState,
 } from 'react'
 import * as T from 'three'
+import { takeHomecoming, turnRoomKey, useBusStage } from '../bus-mission'
 import { ArcadeBar, PlayablePad } from './arcade'
 import { Air } from './atmosphere'
 import { coaster } from './coffee'
@@ -47,6 +49,7 @@ import { Feedback } from './feedback'
 import { Guestbook } from './guestbook'
 import { Lamp } from './lamp'
 import { Media } from './media'
+import { busPosition } from './miniatures'
 import { rounded } from './parts'
 import { type PhoneView, phoneCenter, phoneTilt } from './phone'
 import { Phone } from './phone-view'
@@ -166,6 +169,19 @@ function Director({
           height / (2 * Math.tan(T.MathUtils.degToRad(31 / 2))),
           Math.PI / 2 - panelTilt,
           0,
+        )
+      } else if (focus === 'ticket' || focus === 'home') {
+        end.set(...busPosition)
+        const home = focus === 'home'
+        if (home) end.y += 3
+        const width = home ? 15 : 13
+        to = new T.Spherical(
+          Math.max(
+            home ? 30 : 24,
+            width / (2 * Math.tan(T.MathUtils.degToRad(31 / 2)) * aspect),
+          ),
+          home ? 1.18 : 0.4,
+          home ? -0.3 : 0,
         )
       } else if (focus === 'usb') {
         end.set(59.94, 30.27, -5.63)
@@ -459,13 +475,14 @@ function Scene({
     ['/desk-hardware.glb', '/tvarhand.glb'],
     false,
   )
-  const [desk, shelf, cover, ink, atlas, desktop] = useTexture([
+  const [desk, shelf, cover, ink, atlas, desktop, emptyShelf] = useTexture([
     '/desk-shadow.png',
     '/shelf-shadow.png',
     '/rdr2-cover.jpg',
     '/wall-ink.webp',
     '/bakedTexture3.jpg',
     '/zorin.webp',
+    '/shelf-empty.png',
   ])
   useLayoutEffect(() => {
     desktop.colorSpace = T.SRGBColorSpace
@@ -491,6 +508,7 @@ function Scene({
     led,
     dock,
     resizeTargets,
+    showBus,
   } = useMemo(() => {
     const map = cover.clone()
     map.colorSpace = T.SRGBColorSpace
@@ -506,6 +524,14 @@ function Scene({
   useLayoutEffect(() => resizeTargets(narrow), [resizeTargets, narrow])
   const dirty = useRef(true)
   const sunLight = useRef<T.DirectionalLight>(null)
+  const mission = useBusStage()
+  const away = mission !== 'parked' && mission !== 'rescued'
+  useLayoutEffect(() => {
+    showBus(away, mission === 'rescued')
+    if (sunLight.current) sunLight.current.shadow.needsUpdate = true
+    dirty.current = true
+    invalidate()
+  }, [showBus, mission, away, invalidate])
   const { wearing, outage, rain, focus, empty } = extras
   const { folder, meter } = useDisplays(extras)
   useLayoutEffect(() => {
@@ -554,6 +580,7 @@ function Scene({
       const left = deadline === null ? null : Math.max(0, deadline - now)
       clock.update(left === null ? null : Math.ceil(left / 1000))
       if (outage) clock.dots.color.set(0)
+      dirty.current = true
       invalidate()
       if (left !== 0)
         id = window.setTimeout(
@@ -773,6 +800,10 @@ function Scene({
     e.stopPropagation()
     if (e.delta > 5 || phone !== 'docked' || outage) return
     if (focus) {
+      if (focus === 'ticket' && targetName(e) === 'bus') {
+        extras.close()
+        toggleDrawer()
+      }
       if (focus === 'usb' && e.object.name === 'directory') {
         const file = fileAt(e)
         if (extras.file === 2) extras.setFile(0)
@@ -790,7 +821,7 @@ function Scene({
         extras.usb()
       }
       if (name === 'tape') playback.toggleSound()
-      if (name === 'key') location.hash = '#room'
+      if (name === 'key') turnRoomKey()
       return
     }
     if (name === 'drawer' && phase === 'off') toggleDrawer()
@@ -802,7 +833,7 @@ function Scene({
     }
     if (name === 'controller') playPad()
     if (name === 'figure' || name === 'plush') jump(name)
-    if (name === 'bus') honk()
+    if (name === 'bus') away ? extras.showTicket() : honk()
     if (name === 'coffee') empty ? extras.read() : refill()
     if (name === 'notes') extras.book.setOpen(true)
     if (name === 'glasses') extras.setWearing(!wearing)
@@ -825,9 +856,10 @@ function Scene({
           watchVideo={watchVideo}
         />
       )}
-      <ContactShadows desk={desk} shelf={shelf} />
+      <ContactShadows desk={desk} shelf={away ? emptyShelf : shelf} />
       <DeskRenderer
         onReady={onReady}
+        arcade={!!arcade}
         dirty={dirty}
         watching={(phase !== 'off' && !inserting) || phone !== 'docked'}
       />
@@ -936,7 +968,14 @@ function Scene({
             gl.domElement.style.cursor = label ? 'pointer' : ''
             return
           }
-          if (phone !== 'docked' || focus || outage) return
+          if (phone !== 'docked' || (focus && focus !== 'ticket') || outage) return
+          if (away && targetName(e) === 'bus') {
+            gl.domElement.title =
+              focus === 'ticket' ? 'Open drawer' : 'Read the bus ticket'
+            gl.domElement.style.cursor = 'pointer'
+            return
+          }
+          if (focus) return
           const name = targetName(e)
           if (drawerOpen || (name === 'drawer' && phase === 'off')) {
             const actions: Record<string, string> = {
@@ -1061,7 +1100,32 @@ export function DeskViewer() {
   const extras = useDiscoveries(busy, brew)
   const { outage, focus } = extras
   const arcade = useMemo(() => (focus === 'arcade' ? new SunsetRun() : null), [focus])
-  useEffect(() => () => arcade?.texture.dispose(), [arcade])
+  const mission = useBusStage()
+  const away = mission !== 'parked' && mission !== 'rescued'
+  const escaped = useEffectEvent(() => {
+    if (arcade?.status() === 'gone') {
+      playback.honk()
+      extras.showTicket()
+    }
+  })
+  useEffect(() => arcade?.subscribe(escaped), [arcade])
+  useEffect(() => () => arcade?.dispose(), [arcade])
+  const returned = useEffectEvent(() => {
+    if (takeHomecoming()) {
+      extras.celebrate()
+    }
+  })
+  useEffect(() => {
+    if (!ready) return
+    const timer = setTimeout(returned, 400)
+    return () => clearTimeout(timer)
+  }, [ready])
+  const arrivalHorn = useEffectEvent(honk)
+  useEffect(() => {
+    if (focus !== 'home') return
+    const timer = setTimeout(arrivalHorn, 750)
+    return () => clearTimeout(timer)
+  }, [focus])
   function playPad() {
     playback.startArcade()
     extras.arcade()
@@ -1350,8 +1414,12 @@ export function DeskViewer() {
             <button type="button" className="glass" onClick={refill}>
               Play Joey’s greeting
             </button>
-            <button type="button" className="glass" onClick={honk}>
-              Honk the school bus
+            <button
+              type="button"
+              className="glass"
+              onClick={away ? extras.showTicket : honk}
+            >
+              {away ? 'Read the bus ticket' : 'Honk the school bus'}
             </button>
             <button type="button" className="glass" onClick={playback.clickMouse}>
               Click Xiaomi mouse
@@ -1392,13 +1460,7 @@ export function DeskViewer() {
         )}
         {drawerOpen && (
           <div className="desk-actions">
-            <button
-              type="button"
-              className="glass"
-              onClick={() => {
-                location.hash = '#room'
-              }}
-            >
+            <button type="button" className="glass" onClick={turnRoomKey}>
               Use key to visit original room
             </button>
           </div>
@@ -1414,10 +1476,42 @@ export function DeskViewer() {
           </footer>
         ) : arcade ? (
           <ArcadeBar game={arcade} watchVideo={watchVideo} close={extras.close} />
+        ) : focus === 'ticket' || focus === 'home' ? (
+          <footer className="cinema arcade">
+            <span className="mission-caption" role="status">
+              {focus === 'ticket'
+                ? 'The bus is missing! Check the drawer.'
+                : 'Bus rescued! Midnight City unlocked.'}
+            </span>
+            <div className="glass angles">
+              <button
+                type="button"
+                onClick={() => {
+                  if (focus === 'ticket') {
+                    extras.close()
+                    toggleDrawer()
+                  } else playPad()
+                }}
+              >
+                {focus === 'ticket' ? 'Open drawer' : 'Play Midnight City'}
+              </button>
+              <button type="button" onClick={extras.close}>
+                <X /> Close
+              </button>
+            </div>
+          </footer>
         ) : focus ? (
           <FocusControls extras={extras} refill={refill} />
         ) : drawerOpen ? (
           <footer className="cinema drawer-controls">
+            {away && !flipped && (
+              <button type="button" className="glass bus-key" onClick={turnRoomKey}>
+                <KeyRound />{' '}
+                {mission === 'following'
+                  ? 'Guide the bus home'
+                  : 'Use key to find the bus'}
+              </button>
+            )}
             <span className="drawer-description" aria-live="polite">
               {flipped
                 ? 'A little secret. Tap the mug three times.'

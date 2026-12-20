@@ -1,5 +1,5 @@
 import { type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
-import { Film, Pause, Play, X } from 'lucide-react'
+import { Map as Course, Film, Pause, Play, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import * as T from 'three'
 import { dualSense } from './dualsense'
@@ -84,6 +84,7 @@ export function PlayablePad({
   useEffect(() => game.subscribe(invalidate), [game, invalidate])
   const press = useCallback(
     (id: number | string, index: number, x = 0, y = 0) => {
+      if (game.escaping) return
       if (index === 8) {
         watchVideo()
         return
@@ -192,7 +193,8 @@ export function PlayablePad({
       braking,
       wallpaper.image as HTMLCanvasElement,
     )
-    if (moving || game.status() === 'playing') invalidate()
+    if (moving || game.status() === 'playing' || game.status() === 'escaping')
+      invalidate()
   })
   return (
     <primitive
@@ -222,6 +224,12 @@ export function ArcadeBar({
   watchVideo: () => void
 }) {
   const phase = useSyncExternalStore(game.subscribe, game.status)
+  if (phase === 'escaping' || phase === 'gone')
+    return (
+      <footer className="cinema arcade" role="status">
+        The bus is leaving Sunset Run…
+      </footer>
+    )
   const label = { ready: 'Start', playing: 'Pause', paused: 'Resume', over: 'Retry' }[
     phase
   ]
@@ -239,9 +247,22 @@ export function ArcadeBar({
           {phase === 'playing' ? <Pause /> : <Play />}
           {label}
         </button>
+        {game.unlocked && (
+          <button
+            type="button"
+            aria-label="Switch course"
+            title="Switch course"
+            onClick={(e) => {
+              game.switchCourse()
+              e.currentTarget.blur()
+            }}
+          >
+            <Course />
+          </button>
+        )}
         <button type="button" onClick={watchVideo}>
           <Film />
-          Arthur video
+          {game.unlocked ? 'Video' : 'Arthur video'}
         </button>
         <button type="button" onClick={close}>
           <X />

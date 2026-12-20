@@ -1,5 +1,6 @@
 import { useProgress } from '@react-three/drei'
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { useBusStage } from './bus-mission'
 import { AudioControls } from './components/audio-controls'
 import { ControlsGuide } from './components/controls-guide'
 import { SuggestionModal } from './components/suggestion-modal'
@@ -90,6 +91,8 @@ export default function App() {
 }
 
 function OriginalRoom() {
+  const stage = useBusStage()
+  const rescue = stage === 'searching' || stage === 'following'
   const audio = useRoomAudio()
   const [ready, setReady] = useState(false)
   const [sceneReady, setSceneReady] = useState(false)
@@ -109,32 +112,44 @@ function OriginalRoom() {
         ← New desk
       </a>
 
-      <header
-        className={`pointer-events-none fixed top-[clamp(1.25rem,4vw,3.75rem)] left-[clamp(1.25rem,5vw,5rem)] z-10 w-[min(31rem,calc(100vw-2.5rem))] select-none drop-shadow-[0_2px_18px_rgb(0_0_0_/_35%)] transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] max-[700px]:top-5 max-[700px]:left-5 ${ready ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'}`}
-      >
-        <div className="mb-4 flex items-center gap-[0.65rem] text-[0.72rem] font-semibold tracking-[0.16em] text-white/65 uppercase">
-          <span className="h-px w-[1.8rem] bg-[#ffea2b]" /> Interactive portfolio
+      {rescue ? (
+        <div
+          role="status"
+          className="fixed top-4 left-4 z-10 pointer-events-none rounded-2xl bg-[#141021]/85 px-4 py-3 text-sm max-w-[calc(100%-10rem)] max-sm:text-xs"
+        >
+          <strong className="block text-[#ffdb71] mb-1">★ The missing bus</strong>
+          {stage === 'following'
+            ? 'Lead the bus to the glowing doorway.'
+            : 'Follow the stars to the mirror.'}
         </div>
-        <h1 className="m-0 font-['Manrope',system-ui,sans-serif] text-[clamp(2.15rem,4.8vw,5.2rem)] leading-[0.98] tracking-[-0.055em] max-[700px]:max-w-76">
-          My room,
-          <br />
-          in three dimensions.
-        </h1>
-        <p className="mt-[1.1rem] max-w-[27rem] text-[clamp(0.84rem,1.1vw,1rem)] leading-[1.55] text-white/70 max-[700px]:max-w-72">
-          Drag to look around. Tap the glowing markers — or hop in the car and take it for
-          a drive.
-        </p>
-      </header>
+      ) : (
+        <header
+          className={`pointer-events-none fixed top-[clamp(1.25rem,4vw,3.75rem)] left-[clamp(1.25rem,5vw,5rem)] z-10 w-[min(31rem,calc(100vw-2.5rem))] select-none drop-shadow-[0_2px_18px_rgb(0_0_0_/_35%)] transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] max-[700px]:top-5 max-[700px]:left-5 ${ready ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'}`}
+        >
+          <div className="mb-4 flex items-center gap-[0.65rem] text-[0.72rem] font-semibold tracking-[0.16em] text-white/65 uppercase">
+            <span className="h-px w-[1.8rem] bg-[#ffea2b]" /> Interactive portfolio
+          </div>
+          <h1 className="m-0 font-['Manrope',system-ui,sans-serif] text-[clamp(2.15rem,4.8vw,5.2rem)] leading-[0.98] tracking-[-0.055em] max-[700px]:max-w-76">
+            My room,
+            <br />
+            in three dimensions.
+          </h1>
+          <p className="mt-[1.1rem] max-w-[27rem] text-[clamp(0.84rem,1.1vw,1rem)] leading-[1.55] text-white/70 max-[700px]:max-w-72">
+            Drag to look around. Tap the glowing markers — or hop in the car and take it
+            for a drive.
+          </p>
+        </header>
+      )}
 
       <Suspense fallback={null}>
         <Experience
-          onPlayKeyboard={audio.playKeyboard}
+          onPlayGreeting={audio.playGreeting}
           onSceneReady={setSceneReady}
           onDrivingChange={setDriving}
         />
       </Suspense>
       <ControlsGuide ready={ready} hidden={driving} />
-      <SuggestionModal ready={ready} paused={driving} />
+      <SuggestionModal ready={ready} paused={driving || rescue} />
       <AudioControls
         ready={ready}
         isPlaying={audio.isPlaying}

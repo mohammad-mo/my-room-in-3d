@@ -74,12 +74,12 @@ function Hotspot({
 }
 
 type HotspotsProps = {
-  onPlayKeyboard: () => void | Promise<void>
+  onPlayGreeting: () => void | Promise<void>
   onFocus: (focus: CameraFocus) => void
   occluders: OccluderRef[]
 }
 
-export function Hotspots({ onPlayKeyboard, onFocus, occluders }: HotspotsProps) {
+export function Hotspots({ onPlayGreeting, onFocus, occluders }: HotspotsProps) {
   const [active, setActive] = useState<'about' | 'contact' | null>(null)
 
   const toggleHotspot = (id: 'about' | 'contact', focus: CameraFocus) => {
@@ -167,10 +167,10 @@ export function Hotspots({ onPlayKeyboard, onFocus, occluders }: HotspotsProps) 
           <button
             className={`${hotspotButtonClasses} border-white/40`}
             type="button"
-            aria-label="Play the keyboard sample"
+            aria-label="Play Joey’s greeting"
             onClick={(event: MouseEvent<HTMLButtonElement>) => {
               event.stopPropagation()
-              onPlayKeyboard()
+              onPlayGreeting()
             }}
           >
             <span className="relative z-[1] text-[0.95rem] leading-none">♫</span>

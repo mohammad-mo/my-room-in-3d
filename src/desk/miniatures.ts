@@ -93,14 +93,15 @@ export function miniatures(m: Model) {
       0.047,
     )
   }
-  schoolBus(m)
+  schoolBus(m, busPosition, busYaw)
 }
 
 export const busPosition: XYZ = [24.9, 13, -21]
 export const busYaw = 0.89
 
-function schoolBus(m: Model) {
-  const car = group(m.root, ...busPosition, busYaw)
+export function schoolBus(m: Model, position: XYZ, yaw: number) {
+  const car = group(m.root, ...position, yaw)
+  car.name = 'school-bus'
   const gold = solid('#ff9f09', 0.27, 0.18)
   const chrome = solid('#e7e5df', 0.19, 0.47)
   const glass = solid('#28232b', 0.18, 0.24)

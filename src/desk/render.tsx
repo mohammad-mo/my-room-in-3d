@@ -31,10 +31,12 @@ export function DeskRenderer({
   dirty,
   onReady,
   watching,
+  arcade,
 }: {
   dirty: RefObject<boolean>
   onReady: () => void
   watching: boolean
+  arcade: boolean
 }) {
   const warmup = useRef(2)
   const quad = useRef<T.Mesh>(null)
@@ -63,7 +65,8 @@ export function DeskRenderer({
     if (!quad.current) return
     // The desk and frame fit inside a 140 cm radius. Use some of the empty
     // space in front of them for depth precision on distant portrait views.
-    const near = Math.max(3.5, (camera.position.length() - 140) * 0.125)
+    // The handheld controller sits 14 units from the camera even on tall screens.
+    const near = arcade ? 3.5 : Math.max(3.5, (camera.position.length() - 140) * 0.125)
     if (camera.near !== near) {
       camera.near = near
       camera.updateProjectionMatrix()

@@ -4,8 +4,10 @@ import type { ComponentRef, RefObject } from 'react'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
+import { useBusStage } from '../bus-mission'
 import { drivingKeysSuspended } from '../car-input'
 import { createGlassCracks } from '../glass-cracks'
+import { BusRescue } from './bus-rescue'
 import { Car } from './car'
 import type { CameraFocus } from './hotspots'
 import { Hotspots } from './hotspots'
@@ -106,6 +108,7 @@ function DriveCamera({
   carRef: RefObject<THREE.Object3D | null>
 }) {
   const camera = useThree((state) => state.camera)
+  const stage = useBusStage()
   const currentOffset = useRef(new THREE.Vector3())
   const currentLook = useRef(new THREE.Vector3())
   const started = useRef(false)
@@ -135,11 +138,14 @@ function DriveCamera({
 
     // The scene camera is a 25mm-ish 25° lens, so the chase view has to sit
     // well back to keep the car and some room in frame.
+    const convoy = stage === 'following'
+    // Keep the follower visible during turns and when reversing off the mirror.
+    if (convoy) up.set(0, 1, 0)
     desiredOffset
       .copy(carPosition)
-      .addScaledVector(forward, -4.2)
-      .addScaledVector(up, 1.7)
-    desiredLook.copy(carPosition).addScaledVector(forward, 1.5)
+      .addScaledVector(forward, convoy ? -6.1 : -4.2)
+      .addScaledVector(up, convoy ? 3.8 : 1.7)
+    desiredLook.copy(carPosition).addScaledVector(forward, convoy ? 0.1 : 1.5)
 
     // Snap instead of sweeping across the room when the car teleports home.
     if (!started.current || currentLook.current.distanceTo(desiredLook) > 2.5) {
@@ -279,13 +285,13 @@ function CameraDirector({
 }
 
 type ExperienceProps = {
-  onPlayKeyboard: () => void | Promise<void>
+  onPlayGreeting: () => void | Promise<void>
   onSceneReady?: (ready: boolean) => void
   onDrivingChange?: (driving: boolean) => void
 }
 
 export function Experience({
-  onPlayKeyboard,
+  onPlayGreeting,
   onSceneReady,
   onDrivingChange,
 }: ExperienceProps) {
@@ -295,7 +301,9 @@ export function Experience({
   const hotspotOccluders = useMemo(() => [roomOccluder as RefObject<THREE.Object3D>], [])
   const [cameraRequest, setCameraRequest] = useState<CameraRequest | null>(null)
   const [focused, setFocused] = useState(false)
-  const [driving, setDriving] = useState(false)
+  const stage = useBusStage()
+  const rescue = stage === 'searching' || stage === 'following'
+  const [driving, setDriving] = useState(rescue)
   const [mirrorBroken, setMirrorBroken] = useState(false)
   const touch = useTouchDevice()
 
@@ -365,9 +373,10 @@ export function Experience({
             onHitMirror={breakMirror}
             carRef={carRef}
           />
+          {rescue && <BusRescue carRef={carRef} following={stage === 'following'} />}
           {!driving && (
             <Hotspots
-              onPlayKeyboard={onPlayKeyboard}
+              onPlayGreeting={onPlayGreeting}
               onFocus={focusHotspot}
               occluders={hotspotOccluders}
             />

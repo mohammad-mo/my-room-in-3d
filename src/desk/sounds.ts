@@ -73,7 +73,7 @@ export function bassMeter(input: AudioNode) {
 
 // Two reeds share a short breath of air. The pressure dips at the end of
 // each toot and the second one sustains a little longer.
-export function doubleHonk(ctx: AudioContext, output: AudioNode) {
+export function doubleHonk(ctx: AudioContext, output: AudioNode, volume = 1) {
   const wave = ctx.createPeriodicWave(
     new Float32Array(8),
     new Float32Array([0, 1, 0.69, 0.43, 0.22, 0.11, 0.09, 0.04]),
@@ -86,8 +86,8 @@ export function doubleHonk(ctx: AudioContext, output: AudioNode) {
     const end = start + length
     const gain = ctx.createGain()
     gain.gain.setValueAtTime(0, start)
-    gain.gain.linearRampToValueAtTime(0.105, start + 0.017)
-    gain.gain.linearRampToValueAtTime(0.076, end)
+    gain.gain.linearRampToValueAtTime(0.105 * volume, start + 0.017)
+    gain.gain.linearRampToValueAtTime(0.076 * volume, end)
     gain.gain.exponentialRampToValueAtTime(0.0001, end + 0.08)
     gain.connect(output)
     for (const hz of [365, 461]) {

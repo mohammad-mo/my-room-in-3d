@@ -344,3 +344,19 @@
     }
   }
 }
+.desk-view .mission-caption {
+  font-size: clamp(13px, 2vw, 16px);
+  text-align: center;
+  font-weight: 600;
+  color: #ffe2a0;
+  text-shadow: 0 1px 6px #000;
+}
+.desk-view .drawer-controls .bus-key {
+  position: absolute;
+  bottom: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffe2a0;
+  white-space: nowrap;
+  padding-inline: 16px;
+}

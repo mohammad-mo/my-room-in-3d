@@ -105,3 +105,7 @@ function bake(name, level, left, back, width, depth, scale) {
 }
 bake('desk-shadow', 0, -80, -40, 160, 80, 8)
 bake('shelf-shadow', 13, -56, -38.5, 106, 23, 10)
+for (const part of m.root.children) {
+  if (part.name === 'school-bus') part.castShadow = false
+}
+bake('shelf-empty', 13, -56, -38.5, 106, 23, 10)

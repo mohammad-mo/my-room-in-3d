@@ -6,7 +6,7 @@ import { useMicrophone } from './microphone'
 import { effects } from './render'
 import { paint } from './textures'
 
-export type Focus = 'usb' | 'fortune' | 'mic' | 'arcade' | null
+export type Focus = 'usb' | 'fortune' | 'mic' | 'arcade' | 'ticket' | 'home' | null
 const jokes = [
   ['It works', 'on my mug.'],
   ['404', 'Coffee', 'not found.'],
@@ -89,12 +89,7 @@ export function useDiscoveries(busy: boolean, brew: number) {
   }, [finished, brew])
   const [menu, setMenu] = useState(false)
   const mic = useMicrophone(
-    busy ||
-      book.open ||
-      focus === 'arcade' ||
-      focus === 'fortune' ||
-      focus === 'usb' ||
-      outage,
+    busy || book.open || (focus !== null && focus !== 'mic') || outage,
   )
   const empty = finished === brew
   const blocked = busy || book.open || !!focus || outage
@@ -202,6 +197,12 @@ export function useDiscoveries(busy: boolean, brew: number) {
     mic,
     file,
     setFile,
+    showTicket() {
+      setFocus('ticket')
+    },
+    celebrate() {
+      setFocus('home')
+    },
     arcade() {
       setFocus('arcade')
     },

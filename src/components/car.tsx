@@ -10,6 +10,7 @@ import {
   honk,
   onHonk,
   readCarInput,
+  releaseKeyboardInput,
   setKeyboardAction,
 } from '../car-input'
 import {
@@ -111,9 +112,12 @@ function useKeyboard() {
     }
     const onUp = (event: KeyboardEvent) => set(event.code, false)
 
+    window.addEventListener('blur', releaseKeyboardInput)
     window.addEventListener('keydown', onDown)
     window.addEventListener('keyup', onUp)
     return () => {
+      window.removeEventListener('blur', releaseKeyboardInput)
+      releaseKeyboardInput()
       window.removeEventListener('keydown', onDown)
       window.removeEventListener('keyup', onUp)
     }

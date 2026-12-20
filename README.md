@@ -120,6 +120,13 @@ to brake and press ×, up, the touchpad or Space to jump. Square (F) gives a bri
 shield. Triangle (P) pauses or resumes and circle (R) restarts. The best score
 is saved in this browser. Escape returns to the desk.
 
+**The Missing Bus** starts when you collect 20 stars across runs. Read the
+ticket on the shelf, open the drawer and use the glowing key. In the 3D room,
+follow the stars to the mirror with WASD, the arrow keys or the touch joystick.
+Reverse away from the mirror and lead the bus to the glowing doorway. Your
+progress is saved in this browser. Bringing the bus back gives it a gold star
+and unlocks **Midnight City**. Use the map button to switch courses.
+
 Click the PS5 tower or the Red Dead Redemption II case to pause music, hear
 the power beep and watch the disc slide into the drive. The camera returns
 to the LG monitor for the Arthur Morgan edit. Use **Skip insertion**, the PS

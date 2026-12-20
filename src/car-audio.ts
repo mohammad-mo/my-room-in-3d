@@ -1,3 +1,5 @@
+import { doubleHonk } from './desk/sounds'
+
 /**
  * Car sound effects, synthesised with the Web Audio API rather than shipped as
  * files: a hit is a filtered noise burst plus a low thud, the horn is a pair of
@@ -127,4 +129,11 @@ export function playCarHorn() {
     tone.start(now)
     tone.stop(now + 0.36)
   }
+}
+
+export function playBusHorn(distance: number) {
+  if (document.hidden) return
+  const ctx = audio()
+  if (ctx?.state !== 'running') return
+  doubleHonk(ctx, ctx.destination, 1 / (1 + distance * 0.47))
 }

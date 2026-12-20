@@ -304,12 +304,11 @@ export function workstation(
   // Only test selectable surfaces on pointer moves. Use forgiving targets
   // for the steam and the PS5, including the gaps in the vents and buttons.
   for (const part of m.root.children) {
-    // Keep animated displays and coffee waves out of the cached room.
+    // Keep the clock LEDs in the same pass as their backing. Testing them
+    // against resolved, multisampled depth hides segments at oblique angles.
     if (
       part instanceof T.Mesh &&
-      (part.material === clock.led ||
-        part.material === mic.indicator ||
-        part.material === clock.dots ||
+      (part.material === mic.indicator ||
         part.material === monitors.screen ||
         part.material === monitors.code ||
         part.material.name === 'espresso')
@@ -317,7 +316,10 @@ export function workstation(
       part.layers.set(1)
       part.castShadow = false
     }
-    if (!part.name || ['ps5', 'controller', 'plush', 'figure'].includes(part.name))
+    if (
+      !part.name ||
+      ['ps5', 'controller', 'plush', 'figure', 'school-bus'].includes(part.name)
+    )
       part.raycast = () => {}
     else if (part instanceof T.Mesh) part.geometry.computeBoundingBox()
   }
@@ -368,7 +370,62 @@ export function workstation(
     4.15,
     0.1,
   ).name = 'coffee'
+  const busParts = m.root.children.filter((part) => part.name === 'school-bus')
+  const ticket = m.plane(
+    m.root,
+    lit(
+      '#fff',
+      paint(880, 420, (c) => {
+        c.fillStyle = '#ffe2a0'
+        c.fillRect(0, 0, 880, 420)
+        c.strokeStyle = c.fillStyle = '#652e35'
+        c.lineWidth = 5
+        c.strokeRect(18, 18, 844, 384)
+        c.setLineDash([12, 10])
+        c.beginPath()
+        c.moveTo(730, 18)
+        c.lineTo(730, 402)
+        c.stroke()
+        c.textAlign = 'center'
+        c.font = 'bold 34px monospace'
+        c.fillText('★   SUNSET RUN   ★', 375, 91)
+        c.font = 'italic bold 66px Georgia, serif'
+        c.fillText('I took a little trip.', 375, 207)
+        c.fillText('Check the drawer!', 375, 300)
+        c.translate(812, 210)
+        c.rotate(-Math.PI / 2)
+        c.font = 'bold 41px monospace'
+        c.fillText('№  000020', 0, 0)
+      }),
+    ),
+    busPosition[0],
+    13.09,
+    busPosition[2],
+    10,
+    4.8,
+  )
+  ticket.rotation.set(-Math.PI / 2, 0, 0.12)
+  ticket.raycast = () => {}
+  const star = new T.Shape()
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5,
+      r = i % 2 ? 0.34 : 0.76
+    const x = r * Math.sin(a),
+      y = r * Math.cos(a)
+    if (i === 0) star.moveTo(x, y)
+    else star.lineTo(x, y)
+  }
+  star.closePath()
   const bus = group(m.root, ...busPosition, busYaw)
+  const badge = m.mesh(bus, sheet(star, 0.13, 0.035), lit('#ffdc45'), 1.8, 5.75, 0)
+  badge.rotation.y = -0.42
+  badge.raycast = () => {}
+  function showBus(away: boolean, rescued: boolean) {
+    for (const part of busParts) part.visible = !away
+    ticket.visible = away
+    badge.visible = rescued
+    drawer.glow.visible = away
+  }
   const busTarget = m.box(bus, hit, 0, 2.64, 0, 11.6, 5.4, 5.1)
   busTarget.name = 'bus'
   const game = gameCase(m, cover)
@@ -421,5 +478,6 @@ export function workstation(
     led,
     dock,
     resizeTargets,
+    showBus,
   }
 }

@@ -186,7 +186,7 @@ export function usePlayback() {
   })
   const inserting = useRef(false)
   const [seated, setSeated] = useState(false)
-  const [voice] = useState(() => new Audio('/sound/joey.mp3'))
+  const { voice } = music
   const [video] = useState(() => {
     const element = document.createElement('video')
     element.playsInline = true
@@ -287,18 +287,11 @@ export function usePlayback() {
     }
   }, [video, stop])
   useEffect(() => () => stage?.dispose(), [stage])
-  useEffect(
-    () => () => {
-      voice.pause()
-      mouse.pause()
-    },
-    [voice, mouse],
-  )
+  useEffect(() => () => mouse.pause(), [mouse])
   function greet() {
     if (phase !== 'off') return
     enableAudio()
-    voice.currentTime = 0
-    void voice.play().catch(() => {})
+    music.playGreeting()
   }
 
   function play() {

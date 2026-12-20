@@ -96,7 +96,7 @@ export function digitalClock(m: Model) {
     }
     map.needsUpdate = true
   }
-  return { update, led, dots }
+  return { update, dots }
 }
 
 export const panelTilt = 0.072

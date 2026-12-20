@@ -294,5 +294,12 @@ export function secretDrawer(
   targets[2].name = 'key'
   targets[3].name = 'usb'
   pose(0, 0)
-  return { pose, reels }
+  const glow = m.plane(key, lit('#ffca54', m.glow), 2, -1, 1.1, 16, 10)
+  glow.material.transparent = true
+  glow.material.depthWrite = false
+  glow.material.opacity = 0.62
+  glow.material.blending = T.AdditiveBlending
+  glow.raycast = () => {}
+  glow.visible = false
+  return { pose, reels, glow }
 }
