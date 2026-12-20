@@ -326,7 +326,13 @@ export function Paper({ extras }: { extras: Discoveries }) {
           raycast={() => {}}
         >
           <planeGeometry args={[10.6, 10.6]} />
-          <meshBasicMaterial map={paper} color={extras.outage ? '#151426' : '#eee4e1'} />
+          <meshBasicMaterial
+            map={paper}
+            color={extras.outage ? '#151426' : '#eee4e1'}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
+          />
         </mesh>
       )}
       {extras.empty && (

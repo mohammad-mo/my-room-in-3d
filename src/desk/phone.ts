@@ -170,7 +170,7 @@ export function nothingPhone() {
   glyph.emissiveIntensity = 0
   glyph.emissive.set('#e5f7ff')
   m.mesh(p, plate(width, height, 1.04, 0.76, 0.065), aluminum, 0, 0, 0)
-  m.mesh(p, plate(7.5, 15.84, 1, 0.08, 0.026), black, 0, 0, 0.379)
+  m.mesh(p, plate(7.5, 15.84, 1, 0.08, 0.026), black, 0, 0, 0.365)
   const display = lit('#ffffff', wallpaper())
   m.mesh(p, plate(6.96, 15.3, 0.77, 0.018), display, 0, 0, 0.422)
   function disk(

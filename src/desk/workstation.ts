@@ -98,7 +98,7 @@ function furniture(m: Model, ink?: T.Texture) {
   m.box(p, '#625a58', 0, -72, -44, 950, 8, 2, 0.22)
   const frame = group(p, -3, 94, -43.81)
   m.box(frame, '#bdb5a8', 0, 0, -0.7, 37.9, 51.9, 0.65, 0.14)
-  m.plane(frame, solid('#fff', 0.77, 0, ink), 0, 0, -0.356, 30.55, 44.55)
+  m.plane(frame, solid('#fff', 0.77, 0, ink), 0, 0, -0.31, 30.55, 44.55)
   const grain = surface('wood')
   const molding = solid('#fff8e9', 0.63, 0, grain)
   for (let i = 0; i < 4; i++) {

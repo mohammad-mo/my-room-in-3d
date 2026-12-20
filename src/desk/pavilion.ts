@@ -242,7 +242,12 @@ export function pavilion(m: Model, base: T.Group, screen: T.Material) {
   m.mesh(lid, sheet(outline, 0.65, 0.065), graphite, 0, 0, -0.124)
   m.mesh(lid, sheet(outline, 0.2, 0.04), carbon, 0, 0, 0.288)
   m.mesh(lid, plate(34.85, 19.74, 0.12, 0.064, 0.019), dark, 0, 13.69, 0.404)
-  m.plane(lid, screen, 0, 13.69, 0.444, 34.53, 19.425)
+  // The cached bezel supplies one depth per pixel. Bias the live screen by
+  // one pixel of slope so even its farthest MSAA sample clears that depth.
+  screen.polygonOffset = true
+  screen.polygonOffsetFactor = -1
+  screen.polygonOffsetUnits = -1
+  m.plane(lid, screen, 0, 13.69, 0.47, 34.53, 19.425)
   m.plane(lid, emblem('#b4b4b2'), 0, 2.39, 0.4, 1.08, 1.08)
   m.plane(lid, emblem('#78bb3c'), 0, 12.88, -0.454, 4.19, 4.19).rotation.y = Math.PI
   m.cylinder(lid, gunmetal, 0, 24.13, 0.389, 0.24, 0.062).rotation.x = flat

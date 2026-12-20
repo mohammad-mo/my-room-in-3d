@@ -5,22 +5,26 @@ import * as T from 'three'
 export const effects = new T.Layers()
 effects.set(1)
 
+// Three r185 applies its canvas output transform to display targets (the
+// same path it uses for XR). Store those already-encoded pixels in RGBA8 so
+// glass, soft shadows and additive light blend exactly as on the canvas.
+class DisplayCache extends T.WebGLRenderTarget {
+  readonly isXRRenderTarget = true
+}
+
 // Copy both colour and depth so the mug, mic and other solid objects can
 // still occlude steam and music notes as the viewer orbits the desk.
 const vertex = `
-varying vec2 coord;
 void main(){
-  coord = uv;
   gl_Position = vec4(position.xy, 0., 1.);
 }`
 const fragment = `
 uniform sampler2D image;
 uniform highp sampler2D depth;
-varying vec2 coord;
 void main(){
-  gl_FragColor = texture2D(image, coord);
-  gl_FragDepth = texture2D(depth, coord).r;
-  #include <colorspace_fragment>
+  ivec2 pixel = ivec2(gl_FragCoord.xy);
+  gl_FragColor = texelFetch(image, pixel, 0);
+  gl_FragDepth = texelFetch(depth, pixel, 0).r;
 }`
 
 export function DeskRenderer({
@@ -35,7 +39,8 @@ export function DeskRenderer({
   const warmup = useRef(2)
   const quad = useRef<T.Mesh>(null)
   const { target, size, last, current, uniforms } = useMemo(() => {
-    const target = new T.WebGLRenderTarget(1, 1, {
+    const target = new DisplayCache(1, 1, {
+      internalFormat: 'RGBA8',
       colorSpace: T.SRGBColorSpace,
       depthTexture: new T.DepthTexture(1, 1),
       samples: 2,
@@ -56,10 +61,18 @@ export function DeskRenderer({
   useEffect(() => () => target.dispose(), [target])
   useFrame(({ camera, gl, scene, invalidate }) => {
     if (!quad.current) return
+    // The desk and frame fit inside a 140 cm radius. Use some of the empty
+    // space in front of them for depth precision on distant portrait views.
+    const near = Math.max(3.5, (camera.position.length() - 140) * 0.125)
+    if (camera.near !== near) {
+      camera.near = near
+      camera.updateProjectionMatrix()
+    }
     camera.updateMatrixWorld()
     current.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-    const moving = !last.equals(current)
-    last.copy(current)
+    // Orbit damping can leave sub-pixel rounding noise after a wheel step.
+    const moving = current.elements.some((v, i) => Math.abs(v - last.elements[i]) > 1e-8)
+    if (moving) last.copy(current)
     const mask = camera.layers.mask
     if (moving || watching) {
       // Draw directly during camera motion. Playback uses the native video
@@ -100,7 +113,10 @@ export function DeskRenderer({
       raycast={() => {}}
     >
       <planeGeometry args={[2, 2]} />
+      {/* Fast Refresh can update shader strings while retaining the old GPU
+          program. Remount when the source changes to avoid double sRGB encoding. */}
       <shaderMaterial
+        key={vertex + fragment}
         uniforms={uniforms}
         depthFunc={T.AlwaysDepth}
         vertexShader={vertex}
