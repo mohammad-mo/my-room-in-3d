@@ -1,0 +1,299 @@
+.desk-view {
+  --inset: clamp(22px, 3vw, 54px);
+  position: absolute;
+  inset: 0;
+  color: white;
+  background: #211c35;
+  font:
+    500 14px "DM Sans Variable",
+    sans-serif;
+  cursor: grab;
+  user-select: none;
+  &:active {
+    cursor: grabbing;
+  }
+  .shading {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, #100c24a1, transparent 23%, transparent 78%, #090718e6),
+      radial-gradient(ellipse at 50% 49%, transparent 48%, #110b294f 100%);
+  }
+  header,
+  footer {
+    position: absolute;
+    inset-inline: var(--inset);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+  }
+  header {
+    justify-content: flex-end;
+    top: calc(var(--inset) * 0.77);
+  }
+  footer {
+    bottom: calc(var(--inset) * 0.83);
+    height: 57px;
+  }
+  svg {
+    width: 19px;
+    height: 19px;
+    stroke-width: 1.8;
+  }
+  .utilities,
+  .glass,
+  button,
+  a,
+  .gesture {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .utilities {
+    gap: 10px;
+  }
+  .glass {
+    background: #171426b8;
+    border: 1px solid #fff3;
+    backdrop-filter: blur(16px);
+    box-shadow:
+      0 6px 22px #09052022,
+      inset 0 1px #ffffff08;
+    border-radius: 32px;
+    pointer-events: auto;
+  }
+  button,
+  a {
+    gap: 9px;
+    min-width: 42px;
+    height: 42px;
+    border-radius: 24px;
+    cursor: pointer;
+    pointer-events: auto;
+    transition:
+      background 0.16s,
+      color 0.16s;
+  }
+  button:hover,
+  a:hover {
+    background: #f1eaff24;
+  }
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid #e4d7ff;
+    outline-offset: 3px;
+  }
+  button[aria-pressed="true"] {
+    background: #c5b3ff;
+    color: #211738;
+  }
+  .modes {
+    padding: 4px;
+    gap: 3px;
+  }
+  .modes button {
+    min-width: 34px;
+    height: 32px;
+  }
+  .modes svg {
+    width: 17px;
+  }
+  .angles {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 6px;
+    gap: 3px;
+  }
+  .angles button {
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .angles button[aria-pressed] {
+    padding: 0 19px;
+  }
+  .angles i {
+    height: 21px;
+    border-right: 1px solid #fff3;
+    margin-inline: 4px;
+  }
+  .gesture {
+    gap: 10px;
+    color: #f2efffd6;
+    font-size: 13px;
+  }
+  .gesture span:empty {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #fff8;
+  }
+  a {
+    padding: 0 12px;
+    margin-right: -12px;
+    font-weight: 600;
+  }
+  .desk-actions button {
+    position: absolute;
+    top: 15%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding-inline: 18px;
+    white-space: nowrap;
+  }
+  .desk-actions button:not(:focus-visible) {
+    clip-path: inset(100%);
+    pointer-events: none;
+  }
+  .gesture .pinch {
+    display: none;
+  }
+  @media (max-width: 1240px) {
+    .gesture .pan {
+      display: none;
+    }
+  }
+  @media (max-width: 950px) {
+    .gesture {
+      visibility: hidden;
+    }
+  }
+  @media (pointer: coarse) {
+    .gesture .scroll,
+    .gesture svg {
+      display: none;
+    }
+    .gesture .pinch {
+      display: inline;
+    }
+  }
+  @media (max-width: 735px) and (min-height: 635px) {
+    .gesture {
+      visibility: visible;
+      position: absolute;
+      bottom: 77px;
+      left: 4px;
+      white-space: nowrap;
+      color: #ddd9ee;
+      font-size: 12px;
+    }
+  }
+  @media (max-width: 735px) {
+    .gesture svg,
+    .gesture span,
+    .gesture .pinch {
+      display: none;
+    }
+    --inset: 16px;
+    header {
+      top: 20px;
+    }
+    .utilities {
+      gap: 5px;
+    }
+    .utilities > button {
+      height: 36px;
+      min-width: 36px;
+    }
+    .modes {
+      padding: 3px;
+      gap: 0;
+    }
+    .modes button {
+      height: 28px;
+      min-width: 28px;
+    }
+    footer {
+      bottom: max(21px, env(safe-area-inset-bottom));
+    }
+    .angles {
+      padding: 4px;
+      gap: 0;
+    }
+    .angles button {
+      font-size: 12px;
+      gap: 6px;
+      height: 39px;
+      min-width: 36px;
+    }
+    .angles button[aria-pressed] {
+      padding: 0 12px;
+    }
+    .angles svg {
+      width: 16px;
+    }
+    a {
+      position: absolute;
+      bottom: 64px;
+      right: 5px;
+      font-size: 13px;
+    }
+  }
+  @media (max-height: 550px) and (orientation: landscape) {
+    header {
+      top: 10px;
+    }
+    footer {
+      bottom: 4px;
+    }
+    .angles {
+      transform: translateX(-50%) scale(0.87);
+    }
+    .utilities {
+      transform: scale(0.88);
+      transform-origin: right center;
+    }
+    a {
+      position: static;
+      font-size: 12px;
+    }
+    .gesture {
+      display: none;
+    }
+    footer {
+      justify-content: flex-end;
+    }
+  }
+  @media (max-width: 570px) and (orientation: landscape) {
+    a {
+      position: absolute;
+      bottom: 54px;
+    }
+  }
+  @media (max-width: 380px) {
+    .utilities > button:last-of-type:not(:first-of-type) {
+      display: none;
+    }
+    .angles button[aria-pressed] {
+      padding: 0 8px;
+    }
+  }
+}
+
+.desk-view .cinema {
+  cursor: default;
+  .angles button {
+    white-space: nowrap;
+    padding-inline: 16px;
+  }
+  .angles button:disabled {
+    color: #d3c4ff;
+    cursor: wait;
+  }
+}
+
+.desk-view > div:first-child {
+  isolation: isolate;
+}
+
+.desk-film,
+.desk-film video {
+  display: block;
+  width: 720px;
+  height: 720px;
+  pointer-events: none;
+  object-fit: contain;
+  background: #06060b;
+}

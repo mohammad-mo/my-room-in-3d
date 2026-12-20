@@ -1,0 +1,347 @@
+import * as T from 'three'
+import { microphone, smallObjects } from './accessories'
+import { coaster, coffeeHeight, coffeeMug } from './coffee'
+import { miniatures } from './miniatures'
+import { black, group, lit, Model, shell, solid, white } from './model'
+import { plate, print, rounded, sheet } from './parts'
+import { pavilion } from './pavilion'
+import { keyboard } from './peripherals'
+import { consoleAndPad } from './playstation'
+import { digitalClock, display } from './shelf'
+import { editor, landscape, surface } from './textures'
+
+function phoneStand(m: Model) {
+  const phone = group(m.root, 30, 0, -1.7, -0.14)
+  const metal = solid('#222226', 0.53, 0.32)
+  const grip = solid('#353439', 0.95, 0)
+  const flat = -Math.PI / 2
+  m.mesh(phone, plate(7.5, 8.5, 0.85, 0.155, 0.037), metal, 0, 0.078, 0).rotation.x = flat
+  m.plane(
+    phone,
+    print('M I Z O M A', '#b4b1b8', 500, true),
+    0,
+    0.16,
+    3.28,
+    2.52,
+    0.46,
+  ).rotation.x = flat
+  // Tangency lines between the three folds of the stand in side elevation.
+  function fold(y1: number, z1: number, y2: number, z2: number, rear = false) {
+    const h = Math.hypot(y2 - y1, z2 - z1)
+    const profile = rounded(7.42, h, 0.16)
+    if (rear) {
+      const cut = new T.Path()
+      cut.moveTo(-1.41, -1.43)
+      cut.quadraticCurveTo(-2.2, -1.43, -1.91, -0.6)
+      cut.lineTo(-1.34, 1.05)
+      cut.quadraticCurveTo(-1.17, 1.62, -0.48, 1.62)
+      cut.lineTo(0.48, 1.62)
+      cut.quadraticCurveTo(1.17, 1.62, 1.34, 1.05)
+      cut.lineTo(1.91, -0.6)
+      cut.quadraticCurveTo(2.2, -1.43, 1.41, -1.43)
+      cut.closePath()
+      profile.holes.push(cut)
+    }
+    const part = group(phone, 0, (y1 + y2) / 2, (z1 + z2) / 2)
+    part.rotation.x = Math.atan2(z2 - z1, y2 - y1)
+    m.mesh(part, sheet(profile, 0.155, 0.036), metal, 0, 0, 0)
+    return part
+  }
+  fold(0.135, -4.13, 9.82, -2.36, true)
+  const front = fold(3.14, 1.37, 9.82, -2.36)
+  m.cylinder(phone, metal, 0, 9.8, -2.36, 0.137, 7.42).rotation.z = flat
+  for (const s of [-1, 1]) {
+    const x = s * 2.83
+    m.mesh(front, plate(0.7, 2.47, 0.34, 0.23, 0.073), grip, x, 1.91, 0.182)
+    const hook = new T.Shape()
+    hook.moveTo(-0.12, 0.14)
+    hook.quadraticCurveTo(-0.11, -0.16, 0.22, -0.16)
+    hook.lineTo(1.27, -0.16)
+    hook.quadraticCurveTo(1.67, -0.16, 1.67, 0.31)
+    hook.lineTo(1.67, 0.91)
+    hook.lineTo(1.54, 0.91)
+    hook.lineTo(1.54, 0.31)
+    hook.quadraticCurveTo(1.54, -0.025, 1.27, -0.025)
+    hook.lineTo(0.22, -0.025)
+    hook.quadraticCurveTo(0.03, -0.025, 0.03, 0.14)
+    hook.closePath()
+    m.mesh(front, sheet(hook, 1.48, 0.034), metal, x, -3.78, 0).rotation.y = flat
+    m.box(front, grip, x, -3.703, 0.823, 1.39, 0.16, 1.29, 0.073)
+    m.mesh(front, plate(1.38, 0.79, 0.124, 0.091, 0.031), grip, x, -3.245, 1.493)
+  }
+}
+
+function furniture(m: Model, ink?: T.Texture) {
+  const p = m.root
+  const wood = solid('#e8c9af', 0.41, 0.03, surface('wood'))
+  const textile = surface('felt')
+  textile.wrapS = textile.wrapT = T.RepeatWrapping
+  textile.repeat.set(3, 2)
+  const felt = solid('#4a4748', 0.97, 0, textile)
+  felt.bumpMap = textile
+  felt.bumpScale = 0.046
+  const steel = solid('#bdbbc8', 0.29, 0.62)
+  const plaster = surface('wall')
+  plaster.wrapS = plaster.wrapT = T.RepeatWrapping
+  plaster.repeat.set(8, 5)
+  const wall = solid('#777088', 0.98, 0, plaster)
+  m.plane(p, wall, 0, 61, -45, 1000, 500)
+  m.box(p, '#625a58', 0, -72, -44, 950, 8, 2, 0.22)
+  const frame = group(p, -3, 94, -43.81)
+  m.box(frame, '#bdb5a8', 0, 0, -0.7, 37.9, 51.9, 0.65, 0.14)
+  m.plane(frame, solid('#fff', 0.77, 0, ink), 0, 0, -0.356, 30.55, 44.55)
+  const grain = surface('wood')
+  const molding = solid('#fff8e9', 0.63, 0, grain)
+  for (let i = 0; i < 4; i++) {
+    const side = group(frame)
+    side.rotation.z = (i * Math.PI) / 2
+    const a = i % 2 ? 26 : 19,
+      b = i % 2 ? 19 : 26
+    const shape = new T.Shape()
+    shape.moveTo(-a, b)
+    shape.lineTo(a, b)
+    shape.lineTo(a - 3.8, b - 3.8)
+    shape.lineTo(3.8 - a, b - 3.8)
+    shape.closePath()
+    const rail = sheet(shape, 1.74, 0.026)
+    const { position, uv } = rail.attributes
+    for (let j = 0; j < position.count; j++) {
+      const t = b - position.getY(j)
+      uv.setXY(j, 0.5 + position.getX(j) / (2 * a + 0.1), 0.7 - t / 9)
+      if (position.getZ(j) > 0) position.setZ(j, 1.24 - 0.135 * t)
+    }
+    rail.computeVertexNormals()
+    m.mesh(side, rail, molding, 0, 0, 0.135)
+  }
+  m.box(p, '#8c8178', 0, -77, 0, 980, 2, 900)
+  m.box(p, wood, 0, -2.36, 0, 160, 4.72, 80, 0.48)
+  m.box(p, shell, 0, -38, -36, 156, 72, 3, 0.4)
+  m.box(p, '#343144', 76, -40, 0, 3.8, 72, 77, 0.36)
+  m.box(p, black, -58, -40, 0, 39, 72, 74, 0.5)
+  for (let i = 0; i < 4; i++)
+    m.box(p, shell, -58, -14.5 - i * 17.6, 37, 38.8, 16.75, 2, 0.37)
+  m.box(p, wood, -3, 12, -27, 106, 2, 23, 0.32)
+  for (const x of [-46.65, 44])
+    for (const z of [-20, -34]) {
+      m.cylinder(p, steel, x, 5.5, z, 1.05, 11)
+      m.cylinder(p, steel, x, 0.8, z, 1.5, 1.6, 2.4)
+      m.cylinder(p, steel, x, 10.6, z, 2.14, 0.8)
+    }
+  m.mesh(p, plate(89, 35, 1.32, 0.4, 0.064), felt, -6, 0.2, 21).rotation.x = -Math.PI / 2
+  m.mesh(
+    p,
+    plate(10, 10, 1.38, 0.4, 0.064),
+    felt,
+    coaster[0],
+    coaster[1] / 2,
+    coaster[2],
+  ).rotation.x = -Math.PI / 2
+  m.box(p, black, 38.2, 0.45, 15, 1.18, 0.06, 2.64, 0.025)
+  const clock = digitalClock(m)
+  const router = group(p, 26, 0, -26)
+  m.box(router, white, 0, 1.57, 0, 17, 3.1, 13, 1.1)
+  const green = lit('#97ffa1')
+  for (let i = 0; i < 5; i++) m.ball(router, green, -2 + i, 1.67, 6.51, 0.18)
+  for (const s of [-1, 1]) m.rod(router, white, [s * 7, 1, -6], [s * 9, 10, -10], 0.36)
+  phoneStand(m)
+  return { clock, wall }
+}
+
+function displays(m: Model) {
+  const screen = lit('#fff', landscape())
+  const code = lit('#fff', editor())
+  display(m, screen)
+  const laptop = group(m.root, 54, 0, 5, -0.51)
+  laptop.name = 'laptop'
+  const aluminum = solid('#d8d8dd', 0.29, 0.43)
+  const trim = solid('#9898a1', 0.33, 0.48)
+  m.mesh(laptop, plate(23.4, 21, 1.6, 0.41, 0.098), aluminum, 0, 0.24, 0).rotation.x =
+    -Math.PI / 2
+  m.plane(laptop, print('ProDesk', '#535358'), 0, 0.454, 8.95, 3.54, 0.74).rotation.x =
+    -Math.PI / 2
+  const base = group(laptop, 0, 12.44, 0)
+  base.rotation.x = 0.263
+  const tray = rounded(26, 23.97, 1.04)
+  for (let i = 0; i < 6; i++) tray.holes.push(rounded(15, 0.38, 0.19, 0, i * 1.18 - 0.55))
+  m.mesh(base, sheet(tray, 0.39, 0.066), aluminum, 0, -1.038, 0).rotation.x = -Math.PI / 2
+  for (const s of [-1, 1]) {
+    const x = s * 8
+    m.box(laptop, trim, x, 0.82, -7, 2.11, 0.75, 2.82, 0.21)
+    m.box(base, trim, x, -1.55, 2.81, 2.19, 0.79, 3.81, 0.22)
+    const profile = rounded(14.98, 2.55, 1.25)
+    profile.holes.push(rounded(10.98, 1.11, 0.55))
+    m.mesh(laptop, sheet(profile, 1.52, 0.092), aluminum, x, 5.84, -2.37).rotation.set(
+      0,
+      -Math.PI / 2,
+      0.726,
+      'YXZ',
+    )
+    for (const [y, z] of [
+      [1.63, -7],
+      [10.05, 2.23],
+    ]) {
+      m.cylinder(laptop, trim, x, y, z, 1.19, 1.89).rotation.z = 1.57
+      m.cylinder(laptop, aluminum, x, y, z, 0.937, 1.98).rotation.z = 1.57
+    }
+    m.box(base, trim, 0, -0.8, 9.3 * s, 25.61, 0.14, 3.65, 0.067)
+    m.mesh(base, plate(3.84, 1.63, 0.43, 0.36, 0.076), aluminum, x, -0.37, 12.12)
+  }
+  pavilion(m, laptop, base, code)
+  return { screen, code, wallpaper: screen.map, editorMap: code.map }
+}
+
+function lamp(m: Model) {
+  const p = group(m.root, 73, 4, -30)
+  p.name = 'lamp'
+  m.mesh(
+    p,
+    plate(13.45, 17, 1.5, 1.92, 0.17),
+    solid('#ffd28d', 0.54, 0, surface('wood')),
+    0,
+    -3,
+    0,
+  ).rotation.x = -1.57
+  m.wire(
+    p,
+    black,
+    [
+      [0, -3, -7],
+      [-2, -3.7, -9],
+      [-10, -3.71, -10],
+      [-15, -8, -12],
+    ],
+    0.145,
+  )
+  m.cylinder(p, black, 0, -2, -5, 1.54, 0.48)
+  m.wire(
+    p,
+    black,
+    [
+      [0, -2, -5],
+      [0, 30, -5],
+      [0, 51, -5],
+      [-0.64, 54, -4.76],
+      [-3, 54.86, -4],
+      [-8, 54.86, -2],
+      [-10, 54, -1],
+      [-10.6, 51, 0],
+      [-10.6, 48, 0],
+    ],
+    0.443,
+  )
+  m.cylinder(p, black, -10.6, 47, 0, 2.68, 6.4)
+  const bulb = solid('#ffddb1', 0.22, 0.14)
+  bulb.emissive.set('#ffaf3c')
+  bulb.transparent = true
+  bulb.opacity = 0.18
+  bulb.depthWrite = false
+  bulb.side = T.DoubleSide
+  const profile = [
+    [0, 0],
+    [0.5, 0.19],
+    [1.6, 0.41],
+    [2.67, 1],
+    [3.32, 2],
+    [3.56, 3.3],
+    [3.42, 4.5],
+    [1.87, 10],
+    [1.83, 11],
+    [0, 11],
+  ]
+  m.mesh(
+    p,
+    new T.LatheGeometry(
+      new T.SplineCurve(profile.map(([r, y]) => new T.Vector2(r, y))).getPoints(48),
+      40,
+    ),
+    bulb,
+    -10.6,
+    33,
+    0,
+  )
+  const filament = lit('#fffedc')
+  const glass = group(p, -10.6, 33, 0)
+  m.cylinder(glass, '#ad9879', 0, 9.06, 0, 0.26, 4.3)
+  m.cylinder(glass, '#8e775d', 0, 10.43, 0, 1.55, 0.97, 1.18)
+  m.rod(glass, '#a58766', [0, 9, 0], [0, 2.1, 0], 0.052)
+  m.wire(
+    glass,
+    filament,
+    Array.from({ length: 65 }, (_, i) => {
+      const a = (8 * Math.PI * i) / 64,
+        r = 1.63 - i * 0.014
+      return [Math.cos(a) * r, 2.4 + i * 0.084, Math.sin(a) * r]
+    }),
+    0.082,
+  )
+  m.rod(glass, filament, [1.63, 2.4, 0], [0, 2.1, 0], 0.058)
+  m.rod(glass, filament, [0.734, 7.78, 0], [0, 9, 0], 0.048)
+  const glint = lit('#fff3db')
+  glint.transparent = true
+  glint.opacity = 0.49
+  for (const s of [-1, 1])
+    m.wire(
+      glass,
+      glint,
+      [
+        [s * 2.56, 2.22, 2.18],
+        [s * 2.75, 3.59, 2.29],
+        [s * 2.54, 5.14, 2.06],
+        [s * 1.87, 8.28, 1.48],
+      ],
+      s < 0 ? 0.035 : 0.078,
+    )
+  const bloom = new T.SpriteMaterial({
+    map: m.glow,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    color: '#ff9d49',
+    opacity: 0.72,
+  })
+  const sprite = new T.Sprite(bloom)
+  sprite.position.set(62.4, 42, -25.5)
+  sprite.scale.set(35, 35, 1)
+  sprite.raycast = () => {}
+  return { bulb, filament, sprite }
+}
+
+export function workstation(cover?: T.Texture, ink?: T.Texture, atlas?: T.Texture) {
+  const m = new Model()
+  const { clock, wall } = furniture(m, ink)
+  const monitors = displays(m)
+  const light = lamp(m)
+  microphone(m)
+  const led = consoleAndPad(m, cover)
+  miniatures(m)
+  keyboard(m)
+  smallObjects(m)
+  coffeeMug(m, atlas)
+  m.batch()
+  // Only test selectable surfaces on pointer moves. Use forgiving targets
+  // for the steam and the PS5, including the gaps in the vents and buttons.
+  for (const part of m.root.children) {
+    if (!part.name || part.name === 'ps5') part.raycast = () => {}
+    else if (part instanceof T.Mesh) part.geometry.computeBoundingBox()
+  }
+  const hit = new T.MeshBasicMaterial({ visible: false })
+  const tower = m.box(m.root, hit, -70.57, 20.6, -22, 10, 41.2, 28)
+  tower.rotation.y = 0.206
+  const foot = m.cylinder(m.root, hit, -70.57, 0.61, -22, 7.45, 1.22)
+  foot.scale.z = 1.36
+  foot.rotation.y = tower.rotation.y
+  const pad = m.box(m.root, hit, -39.7, 2.5, -4.13, 16.4, 5.2, 11.6)
+  pad.rotation.y = 0.18
+  tower.name = foot.name = pad.name = 'ps5'
+  m.cylinder(
+    m.root,
+    hit,
+    coaster[0],
+    coaster[1] + coffeeHeight + 11,
+    coaster[2],
+    5.4,
+    22,
+    3.65,
+  ).name = 'steam'
+  m.root.add(light.sprite)
+  return { m, clock, monitors, light, wall, led }
+}

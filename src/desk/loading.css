@@ -1,0 +1,67 @@
+/* Shared by the first HTML paint and the desk while WebGL warms up. */
+.desk-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  background: radial-gradient(ellipse at center, #261e3e, #100e1d 75%);
+  color: #eee9ff;
+  font:
+    500 15px / 1.4 system-ui,
+    sans-serif;
+  letter-spacing: 0.02em;
+  cursor: progress;
+  transition:
+    opacity 380ms ease-out,
+    visibility 0s 380ms;
+}
+
+.desk-loader::before {
+  content: "";
+  width: 64px;
+  height: 56px;
+  background: url("./loading.svg") center / contain no-repeat;
+  filter: drop-shadow(0 0 22px #aa86ff55);
+}
+
+.desk-loader::after {
+  content: "";
+  width: min(176px, 60vw);
+  height: 3px;
+  border-radius: 3px;
+  background:
+    linear-gradient(90deg, transparent, #c5b3ff, transparent) no-repeat 0 0 / 60% 100%
+    #ffffff1a;
+  animation: desk-loading 1.4s ease-in-out infinite;
+}
+
+@keyframes desk-loading {
+  from {
+    background-position-x: -150%;
+  }
+  to {
+    background-position-x: 250%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-loader {
+    transition: none;
+    &::after {
+      animation: none;
+      background-position: center;
+    }
+  }
+}
+
+.desk-loader[aria-hidden="true"] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  &::after {
+    animation-play-state: paused;
+  }
+}

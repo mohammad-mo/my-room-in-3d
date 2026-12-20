@@ -10,15 +10,18 @@
     "build:car-collision": "node scripts/build-car-collision.mjs",
     "preview": "vite preview",
     "check": "biome check . && tsc --noEmit",
-    "format": "biome format --write ."
+    "format": "biome format --write .",
+    "bake:desk": "node scripts/bake-desk.mjs"
   },
   "engines": {
     "node": ">=20.19.0"
   },
   "dependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.6.1",
     "cannon-es": "^0.20.0",
+    "lucide-react": "^1.94.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "three": "^0.185.1"
@@ -30,6 +33,7 @@
     "@types/react-dom": "^19.2.3",
     "@types/three": "^0.185.1",
     "@vitejs/plugin-react": "^6.0.3",
+    "pngjs": "^7.0.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.1.5"

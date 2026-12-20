@@ -1,10 +1,15 @@
 import { useProgress } from '@react-three/drei'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { AudioControls } from './components/audio-controls'
 import { ControlsGuide } from './components/controls-guide'
-import { Experience } from './components/experience'
 import { SuggestionModal } from './components/suggestion-modal'
 import { VisitNotice } from './components/visit-notice'
+import { DeskViewer } from './desk/viewer'
+import { useRoomAudio } from './room-audio'
+
+const Experience = lazy(() =>
+  import('./components/experience').then((m) => ({ default: m.Experience })),
+)
 
 type LoaderProps = {
   sceneReady: boolean
@@ -14,11 +19,10 @@ type LoaderProps = {
 function Loader({ sceneReady, onReady }: LoaderProps) {
   const { active, progress } = useProgress()
   const [minimumElapsed, setMinimumElapsed] = useState(false)
-  const assetsLoaded = !active && progress === 100
-  const complete = assetsLoaded && sceneReady && minimumElapsed
+  const complete = !active && sceneReady && minimumElapsed
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setMinimumElapsed(true), 3400)
+    const timer = window.setTimeout(() => setMinimumElapsed(true), 400)
     return () => window.clearTimeout(timer)
   }, [])
 
@@ -28,7 +32,7 @@ function Loader({ sceneReady, onReady }: LoaderProps) {
 
   const displayedProgress = complete
     ? 100
-    : sceneReady && assetsLoaded
+    : sceneReady && !active
       ? 98
       : Math.min(progress, 94)
 
@@ -70,60 +74,22 @@ function Loader({ sceneReady, onReady }: LoaderProps) {
   )
 }
 
-function useRoomAudio() {
-  const ambientRef = useRef<HTMLAudioElement | null>(null)
-  const keyboardRef = useRef<HTMLAudioElement | null>(null)
-  const [isPlaying, setIsPlaying] = useState(false)
-
+export default function App() {
+  const [room, setRoom] = useState(location.hash === '#room')
   useEffect(() => {
-    const ambient = new Audio('/sound/Harris%20Heller%20-%20Ambient%20Gold.mp3')
-    const keyboard = new Audio('/sound/music1.mp3')
-
-    ambient.loop = true
-    ambient.volume = 0.45
-    keyboard.volume = 0.7
-    ambientRef.current = ambient
-    keyboardRef.current = keyboard
-
-    return () => {
-      ambient.pause()
-      keyboard.pause()
-    }
+    const sync = () => setRoom(location.hash === '#room')
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
   }, [])
-
-  const toggleAmbient = async () => {
-    const ambient = ambientRef.current
-    if (!ambient) return
-
-    if (ambient.paused) {
-      try {
-        await ambient.play()
-        setIsPlaying(true)
-      } catch {
-        setIsPlaying(false)
-      }
-    } else {
-      ambient.pause()
-      setIsPlaying(false)
-    }
-  }
-
-  const playKeyboard = async () => {
-    const keyboard = keyboardRef.current
-    if (!keyboard) return
-
-    keyboard.currentTime = 0
-    try {
-      await keyboard.play()
-    } catch {
-      // Browsers can reject media playback before the first user gesture.
-    }
-  }
-
-  return { isPlaying, toggleAmbient, playKeyboard }
+  return (
+    <>
+      <VisitNotice />
+      {room ? <OriginalRoom /> : <DeskViewer />}
+    </>
+  )
 }
 
-export default function App() {
+function OriginalRoom() {
   const audio = useRoomAudio()
   const [ready, setReady] = useState(false)
   const [sceneReady, setSceneReady] = useState(false)
@@ -131,8 +97,17 @@ export default function App() {
 
   return (
     <main className="relative size-full overflow-hidden bg-[#282828] font-['DM_Sans',system-ui,sans-serif] text-[#f5f5ef] antialiased selection:bg-[#ffea2b] selection:text-[#111315] cursor-[url('/cursor-ring.svg')_12_12,_default]">
+      <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Manrope:wght@500;600;700&display=swap"
+        rel="stylesheet"
+      />
       <Loader sceneReady={sceneReady} onReady={setReady} />
-      <VisitNotice />
+      <a
+        href="#desk"
+        className="fixed bottom-6 left-5 z-20 max-[870px]:text-xs max-[870px]:px-2 max-[870px]:left-3 [@media(pointer:coarse)]:left-1/2 [@media(pointer:coarse)]:-translate-x-1/2 rounded-full bg-black/70 px-4 py-3 text-sm text-white"
+      >
+        ← New desk
+      </a>
 
       <header
         className={`pointer-events-none fixed top-[clamp(1.25rem,4vw,3.75rem)] left-[clamp(1.25rem,5vw,5rem)] z-10 w-[min(31rem,calc(100vw-2.5rem))] select-none drop-shadow-[0_2px_18px_rgb(0_0_0_/_35%)] transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] max-[700px]:top-5 max-[700px]:left-5 ${ready ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'}`}
@@ -151,11 +126,13 @@ export default function App() {
         </p>
       </header>
 
-      <Experience
-        onPlayKeyboard={audio.playKeyboard}
-        onSceneReady={setSceneReady}
-        onDrivingChange={setDriving}
-      />
+      <Suspense fallback={null}>
+        <Experience
+          onPlayKeyboard={audio.playKeyboard}
+          onSceneReady={setSceneReady}
+          onDrivingChange={setDriving}
+        />
+      </Suspense>
       <ControlsGuide ready={ready} hidden={driving} />
       <SuggestionModal ready={ready} paused={driving} />
       <AudioControls

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 32 28"
+  width="64" height="56"
+  fill="#c5b3ff"
+  aria-hidden="true"
+>
+  <path
+    fill-rule="evenodd"
+    d="M2 0H30V2H32V21H30V23H19V26H24V28H8V26H13V23H2V21H0V2H2ZM3 3V19H29V3Z"
+  />
+  <path d="M9 7H12V11H9ZM20 7H23V11H20ZM12 13H14V14H18V13H20V15H18V16H14V15H12Z" />
+</svg>
