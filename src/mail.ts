@@ -10,7 +10,7 @@ export async function sendRoomEmail({
   subject,
   message,
   timeout = 65000,
-}: RoomEmail): Promise<{ ok: true } | { error: string }> {
+}: RoomEmail): Promise<{ ok: true } | { error: string; uncertain: boolean }> {
   const fields = {
     _subject: subject,
     _template: 'box',
@@ -24,14 +24,21 @@ export async function sendRoomEmail({
       body: JSON.stringify(fields),
       signal: AbortSignal.timeout(timeout),
     })
+    if (response.status >= 400 && response.status < 500 && response.status !== 408)
+      return { error: 'The email could not be sent. Try again.', uncertain: false }
     const result = (await response.json()) as { success?: boolean | string }
     if (response.ok && (result.success === true || result.success === 'true')) {
       return { ok: true }
     }
+    if (result.success === false || result.success === 'false')
+      return { error: 'The email could not be sent. Try again.', uncertain: false }
   } catch {
-    // Network failures and invalid responses both need a visible retry.
+    // Losing the response does not cancel an email the provider already accepted.
   }
-  return { error: 'The email could not be sent. Try again.' }
+  return {
+    error: 'Your email may still arrive. Please wait before sending again.',
+    uncertain: true,
+  }
 }
 
 export const paperColors = ['Honey', 'Mint', 'Lilac', 'Rose']

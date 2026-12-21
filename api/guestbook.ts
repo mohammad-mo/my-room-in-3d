@@ -41,48 +41,72 @@ export async function guestbook(
 ) {
   res.setHeader('Content-Type', 'application/json')
   res.setHeader('Cache-Control', 'no-store')
-  function send(status: number) {
+  function send(status: number, error?: 'rejected' | 'uncertain') {
     res.statusCode = status
-    res.end(JSON.stringify({ accepted: status === 200 }))
+    res.end(JSON.stringify({ accepted: status === 200, error }))
+  }
+  const key = config.RESEND_API_KEY?.trim()
+  const from = config.GUESTBOOK_FROM?.trim()
+  if (req.method === 'GET') {
+    res.statusCode = 200
+    res.end(
+      JSON.stringify({
+        available: Boolean(MAIL_TO),
+        provider: key && from ? 'resend' : 'formsubmit',
+      }),
+    )
+    return
   }
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST')
+    res.setHeader('Allow', 'GET, POST')
     return send(405)
   }
   if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415)
   const note = await readNote(req).catch(() => null)
   if (!note) return send(400)
-  // Only signal the browser to use FormSubmit before any delivery attempt.
-  if (!config.RESEND_API_KEY || !config.GUESTBOOK_FROM) return send(501)
   const now = Date.now()
   const id = String(req.headers['x-vercel-forwarded-for'] ?? req.socket.remoteAddress)
   for (const [key, until] of last) if (now >= until) last.delete(key)
   if (last.has(id)) return send(429)
   last.set(id, now + 2500)
+  // Only hand delivery to the browser before any Resend attempt.
+  if (!key || !from) {
+    res.statusCode = 200
+    res.end(JSON.stringify({ accepted: false, provider: 'formsubmit' }))
+    return
+  }
   const { subject, message } = guestbookMessage(note)
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${config.RESEND_API_KEY}`,
+        Authorization: `Bearer ${key}`,
         'Content-Type': 'application/json',
         'Idempotency-Key': createHash('sha256')
           .update(JSON.stringify(note))
           .digest('hex'),
       },
       body: JSON.stringify({
-        from: config.GUESTBOOK_FROM,
+        from,
         to: [MAIL_TO],
         subject,
         text: message,
       }),
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(30000),
     })
-    if (response.ok && (await response.json()).id) return send(200)
+    if (response.status === 429) return send(429)
+    if ([400, 401, 403, 422].includes(response.status)) {
+      console.error('Resend rejected a guestbook submission (HTTP %d)', response.status)
+      return send(502, 'rejected')
+    }
+    if (response.ok) {
+      const { id } = await response.json()
+      if (typeof id === 'string' && id.trim()) return send(200)
+    }
   } catch {
     // Never return the note, provider errors or credentials to a visitor.
   }
-  return send(502)
+  return send(502, 'uncertain')
 }
 
 export default function handler(req: IncomingMessage, res: ServerResponse) {

@@ -4,6 +4,7 @@ import { ArrowUpRight, CodeXml, Mail } from 'lucide-react'
 import {
   type RefObject,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,6 +15,7 @@ import { nothingPhone, type PhoneView, phoneCenter, phoneTilt } from './phone'
 import type { Playback } from './playback'
 import { effects } from './render'
 
+const notificationInterval = 5 * 60 * 1000
 const time = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Tehran',
   hour: '2-digit',
@@ -102,31 +104,30 @@ export function Phone({
   const progress = useRef(0)
   const spill = useRef<T.SpriteMaterial>(null)
   const pulse = useRef<number | null>(null)
+  const notify = useEffectEvent(() => {
+    pulse.current = performance.now()
+    if (stage?.listener.context.state === 'running') void stage.cue('phone', 0.48)
+    invalidate()
+  })
   useEffect(() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
     let timer: number
-    function breathe() {
-      pulse.current = performance.now()
-      if (stage?.listener.context.state === 'running') void stage.cue('phone', 0.48)
-      invalidate()
-      timer = window.setTimeout(breathe, 24000 + Math.random() * 16000)
-    }
     function schedule() {
-      clearTimeout(timer)
+      clearInterval(timer)
       pulse.current = null
       invalidate()
       if (glyphs && view !== 'front' && !quiet && !document.hidden && !reduce.matches)
-        timer = window.setTimeout(breathe, 6500)
+        timer = window.setInterval(() => notify(), notificationInterval)
     }
     schedule()
     document.addEventListener('visibilitychange', schedule)
     reduce.addEventListener('change', schedule)
     return () => {
-      clearTimeout(timer)
+      clearInterval(timer)
       document.removeEventListener('visibilitychange', schedule)
       reduce.removeEventListener('change', schedule)
     }
-  }, [glyphs, view, quiet, invalidate, stage])
+  }, [glyphs, view, quiet, invalidate])
   useEffect(() => () => m.dispose(), [m])
   useLayoutEffect(() => {
     const instant = window.matchMedia('(prefers-reduced-motion: reduce)').matches

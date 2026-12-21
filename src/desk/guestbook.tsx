@@ -1,4 +1,4 @@
-import { Check, Mail, MailCheck, Send, X } from 'lucide-react'
+import { Check, MailCheck, Send, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,43 +22,55 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { guestbookMessage, MAIL_TO, type Note, paperColors, sendRoomEmail } from '../mail'
+import { guestbookMessage, type Note, paperColors, sendRoomEmail } from '../mail'
 
 const papers = ['#ffe59c', '#c9eddb', '#dbccff', '#ffcabc']
 const limit = 100
 
-async function deliver(note: Note) {
+type Delivery = 'sent' | 'uncertain' | 'failed' | 'busy'
+
+async function deliver(note: Note): Promise<Delivery> {
+  if (!navigator.onLine) return 'failed'
   const result = await fetch('/api/guestbook', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(note),
-    signal: AbortSignal.timeout(14000),
+    signal: AbortSignal.timeout(35000),
   })
-  // Static hosting or no Resend credentials. Never switch providers on a
-  // timeout or an ambiguous delivery result, which could send two emails.
-  if ([404, 405, 501].includes(result.status)) {
-    const sent = await sendRoomEmail({ ...guestbookMessage(note), timeout: 12000 })
-    if ('error' in sent) throw Error()
-    return ''
+  if (result.status === 429) return 'busy'
+  if (result.status >= 400 && result.status < 500 && result.status !== 408)
+    return 'failed'
+  const body = await result.json()
+  if (result.ok && body.accepted === true) return 'sent'
+  if (result.ok && body.accepted === false && body.provider === 'formsubmit') {
+    const sent = await sendRoomEmail({ ...guestbookMessage(note), timeout: 180000 })
+    if ('error' in sent) return sent.uncertain ? 'uncertain' : 'failed'
+    return 'sent'
   }
-  if (result.status === 429) return 'Please wait a few seconds before sending again.'
-  if (!result.ok || !(await result.json()).accepted) throw Error()
-  return ''
+  if (body.error === 'rejected') return 'failed'
+  return 'uncertain'
 }
 
-function NoteEditor({ close }: { close: () => void }) {
-  const [text, setText] = useState('')
-  const [name, setName] = useState('')
-  const [color, setColor] = useState(0)
-  const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle')
-  const [error, setError] = useState('')
+const emptyDraft = { text: '', name: '', color: 0 }
+
+function useNote() {
+  const [draft, setDraft] = useState(emptyDraft)
+  const [status, setStatus] = useState<Delivery | 'idle' | 'sending' | 'waiting'>('idle')
   const attempt = useRef<Note | null>(null)
-  const sending = status === 'sending'
-  function edit() {
+  const sending = status === 'sending' || status === 'waiting'
+  const failed = status === 'failed' || status === 'busy'
+  useEffect(() => {
+    if (status !== 'sending') return
+    const id = window.setTimeout(() => setStatus('waiting'), 8000)
+    return () => clearTimeout(id)
+  }, [status])
+  function edit(change: Partial<typeof emptyDraft>) {
+    setDraft({ ...draft, ...change })
     attempt.current = null
-    setError('')
+    setStatus('idle')
   }
   async function send() {
+    const { text, name, color } = draft
     if (sending || !text.trim()) return
     const note = attempt.current ?? {
       text: text.trim(),
@@ -68,21 +80,24 @@ function NoteEditor({ close }: { close: () => void }) {
     }
     attempt.current = note
     setStatus('sending')
-    setError('')
-    const problem = await deliver(note).catch(
-      () => 'We couldn’t confirm delivery. Try again or use your email app.',
-    )
-    if (problem) {
-      setError(problem)
-      setStatus('idle')
-    } else {
+    const outcome = await deliver(note).catch(() => 'uncertain' as const)
+    setStatus(outcome)
+    if (outcome === 'sent') {
       attempt.current = null
-      setStatus('sent')
-      setText('')
-      setName('')
+      setDraft(emptyDraft)
     }
   }
+  return { ...draft, status, sending, failed, edit, send }
+}
 
+function NoteEditor({
+  note,
+  close,
+}: {
+  note: ReturnType<typeof useNote>
+  close: () => void
+}) {
+  const { text, name, color, status, sending, failed, edit, send } = note
   if (status === 'sent')
     return (
       <div className="sent-note" role="status">
@@ -114,10 +129,7 @@ function NoteEditor({ close }: { close: () => void }) {
             dir="auto"
             maxLength={limit}
             disabled={sending}
-            onChange={(e) => {
-              edit()
-              setText(e.target.value)
-            }}
+            onChange={(e) => edit({ text: e.target.value })}
             placeholder="Leave a little note…"
           />
           <span className="note-count">
@@ -134,15 +146,28 @@ function NoteEditor({ close }: { close: () => void }) {
             dir="auto"
             maxLength={22}
             disabled={sending}
-            onChange={(e) => {
-              edit()
-              setName(e.target.value)
-            }}
+            onChange={(e) => edit({ name: e.target.value })}
             placeholder="Your name (optional)"
           />
         </Field>
       </FieldGroup>
-      {error && <FieldError>{error}</FieldError>}
+      {status === 'waiting' && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Still sending… You can close the guestbook and keep this tab open.
+        </p>
+      )}
+      {status === 'uncertain' && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Your note may still arrive. Please wait before sending again.
+        </p>
+      )}
+      {failed && (
+        <FieldError>
+          {status === 'busy'
+            ? 'Please wait a few seconds before sending again.'
+            : 'Your note couldn’t be sent. Please try again later.'}
+        </FieldError>
+      )}
       <div className="note-actions">
         <ToggleGroup
           type="single"
@@ -151,10 +176,7 @@ function NoteEditor({ close }: { close: () => void }) {
           value={String(color)}
           disabled={sending}
           onValueChange={(value) => {
-            if (value) {
-              edit()
-              setColor(Number(value))
-            }
+            if (value) edit({ color: Number(value) })
           }}
         >
           {paperColors.map((label, i) => (
@@ -174,19 +196,13 @@ function NoteEditor({ close }: { close: () => void }) {
           ) : (
             <Send data-icon="inline-start" />
           )}
-          {sending ? 'Sending…' : error ? 'Try again' : 'Send note'}
+          {sending
+            ? 'Sending…'
+            : failed || status === 'uncertain'
+              ? 'Try again'
+              : 'Send note'}
         </Button>
       </div>
-      {error && (
-        <Button asChild variant="link">
-          <a
-            href={`mailto:${MAIL_TO}?subject=Desk%20guestbook&body=${encodeURIComponent(`${text.trim()}\n\n— ${name.trim() || 'Anonymous'}`)}`}
-          >
-            <Mail data-icon="inline-start" />
-            Open email app
-          </a>
-        </Button>
-      )}
     </form>
   )
 }
@@ -198,6 +214,12 @@ export function Guestbook({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  // The dialog and drawer unmount on close. Keep pending requests here.
+  const note = useNote()
+  function changeOpen(next: boolean) {
+    if (!next && note.status === 'sent') note.edit(emptyDraft)
+    onOpenChange(next)
+  }
   const [mobile, setMobile] = useState(() => matchMedia('(max-width: 639px)').matches)
   useEffect(() => {
     // Keep an open draft mounted when the viewport changes orientation.
@@ -212,12 +234,12 @@ export function Guestbook({
   const description = 'Your note goes straight to Mohammad’s inbox.'
   const body = (
     <ScrollArea type="auto" className="note-scroll" data-vaul-no-drag>
-      <NoteEditor close={() => onOpenChange(false)} />
+      <NoteEditor note={note} close={() => changeOpen(false)} />
     </ScrollArea>
   )
   if (mobile)
     return (
-      <Drawer open={open} onOpenChange={onOpenChange}>
+      <Drawer open={open} onOpenChange={changeOpen}>
         <DrawerContent className="guestbook">
           <DrawerHeader>
             <DrawerTitle>{title}</DrawerTitle>
@@ -239,7 +261,7 @@ export function Guestbook({
       </Drawer>
     )
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent
         className="guestbook"
         onOpenAutoFocus={(e) => {

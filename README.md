@@ -134,8 +134,9 @@ The recording and adaptation are licensed under [CC BY-SA 4.0](https://creativec
 The Nothing Phone (1) rests with its screen facing forward. Tap it to see the Tehran time and open
 GitHub, LinkedIn or email. Use **Flip** to see the back, then tap **Glyphs**
 or the back itself to toggle the lights. **Close** or Escape puts the phone
-back on the stand and restores the camera. When enabled, the Glyphs occasionally
-pulse like a notification. A faint glow is visible behind the docked phone.
+back on the stand and restores the camera. Automatic Glyph pulses and their soft
+buzz start after five minutes and repeat every five minutes. Returning from a
+hidden tab or quiet mode starts a fresh five-minute wait.
 
 Click the DualSense to play **Sunset Run** on the LG. Jump over cones and collect
 stars with the yellow bus. Drag either stick or hold left/right to steer, hold down
@@ -165,19 +166,26 @@ The desktop Dialog and mobile Drawer share a text-only form. The guestbook accep
 up to 100 characters and an optional 22-character name. Only the address in
 `src/mail.ts` receives the email. The desk and API never list visitor notes.
 
-The browser uses FormSubmit by default. For server-side delivery through Resend,
-set both variables in `.env.local` for Vite or in the Vercel project environment,
-then restart or redeploy.
+The guestbook posts to `/api/guestbook` on Vite or Vercel. With either Resend
+setting missing, the API validates and rate-limits the note, then the browser
+sends it through FormSubmit. With both settings present, the API sends it
+through Resend instead. A failed Resend request never switches providers.
+
+To enable Resend, create a [sending key](https://resend.com/api-keys) and
+choose a sender on a [verified domain](https://resend.com/domains). Set both
+variables in `.env.local` for Vite and in the Vercel project environment for
+deployment. Restart Vite or redeploy after changing them.
 
 ```dotenv
 RESEND_API_KEY=your-server-key
-GUESTBOOK_FROM=Desk Guestbook <notes@your-verified-domain.example>
+GUESTBOOK_FROM="Desk Guestbook <notes@your-verified-domain.example>"
 ```
 
-Keep these settings server-side. The API accepts POST only and uses the same
-Resend idempotency key when visitors retry an unchanged draft. If delivery is
-uncertain, visitors can retry or open their own email app. A successful response
-means the provider accepted the message. Inbox delivery can still fail.
+Keep both settings server-side. `GET /api/guestbook` reports the active provider
+without sending mail or returning notes. The form waits for provider acceptance
+before showing success. Visitors can reopen the form while waiting on the desk.
+Unchanged retries through Resend reuse the same [idempotency key](https://resend.com/docs/dashboard/emails/idempotency-keys).
+The original room suggestion form and visit alerts still use FormSubmit.
 
 The site no longer stores new notes in Redis, local files or browser storage.
 It leaves any previously stored records untouched.
