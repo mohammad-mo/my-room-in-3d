@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { type RefObject, useLayoutEffect, useMemo, useRef } from 'react'
 import * as T from 'three'
 import { effects } from './render'
+import { lampSocket } from './tvarhand'
 import type { workstation } from './workstation'
 
 const sparkCount = 14
@@ -37,11 +38,11 @@ export function Lamp({
     const broken = fault !== null
     arcing.current = broken && !outage && !reduce.matches
     sparks.current.visible = false
-    bulb.color.set(broken ? '#423732' : on ? '#ffdb94' : '#b79271')
-    bulb.opacity = broken ? 0.46 : 0.18
+    bulb.color.set(broken ? '#423732' : on ? '#ffdb94' : '#e3b859')
+    bulb.opacity = broken ? 0.46 : on ? 0.16 : 0.19
     bulb.emissiveIntensity = on ? (late ? 0.88 : 1.65) : 0
     sprite.material.opacity = late ? 0.48 : 0.72
-    filament.color.set(outage || broken ? '#120f15' : on ? '#fffef3' : '#7f4e34')
+    filament.color.set(outage || broken ? '#120f15' : on ? '#fffef3' : '#ce7227')
     sprite.visible = on
     source.current.intensity = on ? (late ? 2200 : 3800) : 0
     dirty.current = true
@@ -92,7 +93,7 @@ export function Lamp({
       />
       <lineSegments
         ref={sparks}
-        position={[center.x, center.y + 4.9, center.z]}
+        position={lampSocket}
         layers={effects}
         frustumCulled={false}
         raycast={() => {}}

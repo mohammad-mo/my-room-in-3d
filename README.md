@@ -203,7 +203,8 @@ worktop, Y pointing up and positive Z toward the chair.
   controller with separate movable button and thumbstick groups.
 - `public/tvarhand.glb` contains the [TVÄRHAND lamp by kirsten K.](https://3dwarehouse.sketchup.com/model/25b81993-95cf-4936-b9c9-ed672612ef28/Ikea-table-lamp-Tvarhand)
   from 3D Warehouse. Its bamboo base, stem and glass share the `Lamp_` prefix.
-  The scene adds the cord and filament and positions the glow inside the bulb.
+  `tvarhand.ts` keeps the bamboo foot and rebuilds the bent arm, socket, amber glass
+  and spiral filament from the desk photo. `lamp.tsx` drives the glow and sparks.
 - `src/desk/workstation.ts` assembles the desk, stands, wall art and lamp.
   `drawer.ts` builds the sliding tray and its keepsakes after batching.
   `pavilion.ts` builds the HP laptop, with keycaps and legends placed from the same layout.

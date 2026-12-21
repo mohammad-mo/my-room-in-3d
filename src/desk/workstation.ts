@@ -3,7 +3,6 @@ import { microphone, smallObjects } from './accessories'
 import { coaster, coffeeHeight, coffeeMug } from './coffee'
 import { gameCase } from './disc'
 import { secretDrawer } from './drawer'
-import { hardwareParts } from './hardware'
 import { busPosition, busYaw, miniatures } from './miniatures'
 import { black, group, lit, Model, shell, solid, white } from './model'
 import { plate, print, rounded, sheet } from './parts'
@@ -13,6 +12,7 @@ import { consoleAndPad, consolePosition, consoleYaw } from './playstation'
 import { reflectDisplay } from './reflections'
 import { digitalClock, display } from './shelf'
 import { editor, landscape, paint, surface } from './textures'
+import { lamp } from './tvarhand'
 
 function phoneStand(m: Model) {
   const phone = group(m.root, 30, 0, -1.7, -0.14)
@@ -209,80 +209,6 @@ function displays(m: Model) {
     wallpaper,
     editorMap: code.map,
   }
-}
-
-function lamp(m: Model, fixture: T.Group) {
-  const p = group(m.root, 68, 0, -31.6)
-  // Match the previous lamp height so the bulb clears the raised laptop.
-  p.scale.setScalar(1.26)
-  p.name = 'lamp'
-  const bulb = solid('#ffddb1', 0.22, 0.14)
-  bulb.emissive.set('#ffaf3c')
-  bulb.transparent = true
-  bulb.opacity = 0.18
-  bulb.depthWrite = false
-  bulb.side = T.DoubleSide
-  for (const { name, geometry, material } of hardwareParts(fixture, 'Lamp')) {
-    m.mesh(p, geometry, name === 'Lamp_Glass' ? bulb : material, 0, 0, 0)
-  }
-  m.wire(
-    p,
-    black,
-    [
-      [5.8, 0.85, -5.8],
-      [5.4, 0.23, -6.4],
-      [-2, 0.17, -6.86],
-      [-9, -5, -9],
-    ],
-    0.145,
-  )
-  // The Warehouse bulb is hollow. Fit the working filament to its neck.
-  const glass = group(p, -5.4, 26.64, -0.19)
-  const center = glass.localToWorld(new T.Vector3(0, 3.2, 0))
-  const filament = lit('#fffedc')
-  m.cylinder(glass, '#ad9879', 0, 7.72, 0, 0.26, 2.4)
-  m.cylinder(glass, '#8e775d', 0, 8.19, 0, 1.55, 0.57, 1.18)
-  m.rod(glass, '#a58766', [0, 7.2, 0], [0, 2.1, 0], 0.052)
-  m.wire(
-    glass,
-    filament,
-    Array.from({ length: 65 }, (_, i) => {
-      const a = (8 * Math.PI * i) / 64,
-        r = 1.63 - i * 0.014
-      return [Math.cos(a) * r, 1.65 + i * 0.072, Math.sin(a) * r]
-    }),
-    0.082,
-  )
-  m.rod(glass, filament, [1.63, 1.65, 0], [0, 2.1, 0], 0.058)
-  m.rod(glass, filament, [0.734, 6.26, 0], [0, 7.2, 0], 0.048)
-  const glint = lit('#fff3db')
-  glint.transparent = true
-  glint.opacity = 0.49
-  for (const s of [-1, 1])
-    m.wire(
-      glass,
-      glint,
-      [
-        [s * 2.86, 1.76, 1.92],
-        [s * 3.14, 3.08, 2],
-        [s * 2.72, 4.72, 1.74],
-        [s * 1.76, 6.76, 1.21],
-      ],
-      s < 0 ? 0.035 : 0.078,
-    )
-  const bloom = new T.SpriteMaterial({
-    map: m.glow,
-    blending: T.AdditiveBlending,
-    depthWrite: false,
-    color: '#ff9d49',
-    opacity: 0.72,
-  })
-  const sprite = new T.Sprite(bloom)
-  sprite.position.copy(center)
-  sprite.position.z += 4.5
-  sprite.scale.set(35, 35, 1)
-  sprite.raycast = () => {}
-  return { bulb, filament, sprite, center }
 }
 
 export function workstation(

@@ -4,12 +4,12 @@ import * as T from 'three'
 // and materials so moving a button never changes the cached asset.
 export function* hardwareParts(
   source: T.Group,
-  prefix: 'Console' | 'Pad' | 'K380' | 'Lamp',
+  prefix: 'Console' | 'Pad' | 'K380' | 'Lamp_Bamboo',
 ) {
   const finishes = new Map<T.MeshStandardMaterial, T.MeshStandardMaterial>()
   source.updateMatrixWorld(true)
   for (const node of source.children) {
-    if (!node.name.startsWith(`${prefix}_`)) continue
+    if (node.name !== prefix && !node.name.startsWith(`${prefix}_`)) continue
     const mesh = node as T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
     const geometry = mesh.geometry.clone()
     // Expand normalized meshopt positions before baking centimetre transforms.

@@ -14,13 +14,14 @@ import {
   oneShot,
   shortCircuit,
 } from './sounds'
+import { lampBase } from './tvarhand'
 
 // Offset and duration in seconds in the same mono recording, then desk position.
 const cues = {
   mic: [0, 0.35, -75, 35, 18],
   pad: [0.57, 0.2, -39.7, 3, -4.13],
-  on: [0.78, 0.17, 68, 2, -31.6],
-  off: [0.96, 0.17, 68, 2, -31.6],
+  on: [0.78, 0.17, ...lampBase],
+  off: [0.96, 0.17, ...lampBase],
   phone: [1.14, 0.46, 30, 11, 0],
   drawerOpen: [1.65, 0.78, -58, -14, 51],
   drawerClose: [2.43, 0.99, -58, -14, 51],

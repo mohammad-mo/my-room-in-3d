@@ -7,6 +7,7 @@ import type { XYZ } from './model'
 import { consolePosition, consoleYaw } from './playstation'
 import { effects } from './render'
 import { panelTilt, screenCenter, screenHeight, screenWidth, speakerX } from './shelf'
+import { bulbCenter } from './tvarhand'
 import './developer-vision.css'
 
 type Detail = {
@@ -88,8 +89,8 @@ const details: Detail[] = [
     file: 'lamp.tsx',
     code: 'bulb.emissiveIntensity = power * 5',
     note: 'Flick the switch twice quickly. Two flashes mimic a failing filament.',
-    center: [61.2, 38, -31.84],
-    size: [9, 11, 9],
+    center: bulbCenter,
+    size: [8, 12, 8],
   },
 ]
 
