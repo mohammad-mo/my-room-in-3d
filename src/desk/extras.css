@@ -63,42 +63,6 @@
   .discovery .angles button {
     padding-inline: clamp(7px, 2vw, 15px);
   }
-  .lenses {
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4%;
-    overflow: hidden;
-    animation: try-on 6.5s ease both;
-    div {
-      width: 49%;
-      height: 76%;
-      border-radius: 44% 34% 39% 29% / 23% 27% 68% 63%;
-      border: clamp(5px, 1vw, 17px) solid #d6c6ab70;
-      box-shadow:
-        inset 0 0 0 3px #ffefd7ba,
-        inset 0 0 18px #50412f88,
-        0 0 0 2px #38333966;
-      background: linear-gradient(145deg, #d2ccff30, transparent 45%, #606bff14);
-      backdrop-filter: contrast(1.09) saturate(1.22) brightness(1.04);
-    }
-    div + div {
-      transform: scaleX(-1);
-    }
-    &::before {
-      content: "";
-      position: absolute;
-      top: 31%;
-      left: 46.8%;
-      width: 6.4%;
-      height: 13%;
-      border-radius: 50%;
-      border-top: 1.9vw solid #f4e3bfbb;
-    }
-  }
   @media (max-width: 735px) {
     .weather > button {
       height: 36px;
@@ -117,29 +81,6 @@
         gap: 3px;
       }
     }
-    .lenses div {
-      height: 45%;
-    }
-    .lenses::before {
-      top: 39%;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .lenses {
-      animation: none;
-    }
-  }
-}
-@keyframes try-on {
-  0%,
-  100% {
-    opacity: 0;
-    transform: translateY(12%) scale(0.91);
-  }
-  7%,
-  92% {
-    opacity: 1;
-    transform: none;
   }
 }
 .desk-view .arcade {

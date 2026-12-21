@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as T from 'three'
-import { useRoomAudio } from '../room-audio'
+import { playOnce, useRoomAudio } from '../room-audio'
 import { coaster, coffeeHeight } from './coffee'
 import { busPosition } from './miniatures'
 import { doubleClickGap } from './peripherals'
 import { speakerX } from './shelf'
-import { bassMeter, chime, chirp, doubleHonk, driveSound, shortCircuit } from './sounds'
+import {
+  bassMeter,
+  chime,
+  chirp,
+  doubleHonk,
+  driveSound,
+  oneShot,
+  shortCircuit,
+} from './sounds'
 
 // Offset and duration in seconds in the same mono recording, then desk position.
 const cues = {
@@ -77,6 +85,7 @@ function soundStage(
     tone.start(t)
     tone.stop(t + 0.17)
     tone.onended = () => tone.disconnect()
+    return tone
   }
   const mug = new T.PositionalAudio(listener)
   mug.position.set(coaster[0], coaster[1] + coffeeHeight, coaster[2])
@@ -94,6 +103,11 @@ function soundStage(
   const secondClick = ctx.createDelay()
   secondClick.delayTime.value = doubleClickGap / 1000
   click.source?.connect(secondClick).connect(click.panner)
+  let echoEnds = 0
+  function finishClick() {
+    echoEnds = ctx.currentTime + secondClick.delayTime.value
+  }
+  mouse.addEventListener('ended', finishClick)
   const drive = new T.PositionalAudio(listener)
   const rollers = ctx.createGain()
   drive.position.set(-64.5, 9.52, -9)
@@ -131,16 +145,16 @@ function soundStage(
   async function cue(name: Cue, volume = 1) {
     const sound = effects.get(name)
     const buffer = await clips
-    if (!sound || !buffer || disposed || document.hidden) return
+    if (!sound || sound.isPlaying || !buffer || disposed || document.hidden) return
     if (name === 'drawerOpen' || name === 'drawerClose') {
       const reverse = effects.get(name === 'drawerOpen' ? 'drawerClose' : 'drawerOpen')
-      if (reverse?.isPlaying) reverse.stop()
+      if (reverse?.isPlaying) return
     }
-    if (sound.isPlaying) sound.stop()
     sound.setBuffer(buffer).setVolume(volume).play()
   }
   function dispose() {
     disposed = true
+    mouse.removeEventListener('ended', finishClick)
     click.source?.disconnect(secondClick)
     secondClick.disconnect()
     for (const meter of meters) meter.dispose()
@@ -155,14 +169,42 @@ function soundStage(
     listener,
     emitters,
     meters,
-    cue,
-    beep,
-    zap() {
-      const lamp = effects.get('off')
-      if (lamp) shortCircuit(ctx, lamp.panner)
+    bus,
+    playMouse() {
+      if (ctx.currentTime >= echoEnds) playOnce(mouse)
     },
+    buzz: oneShot(() => {
+      // Feed the short into both of the existing positional speaker channels.
+      const tone = ctx.createOscillator()
+      const volume = ctx.createGain()
+      const t = ctx.currentTime
+      tone.type = 'sawtooth'
+      tone.frequency.setValueAtTime(98, t)
+      tone.frequency.exponentialRampToValueAtTime(53, t + 0.58)
+      volume.gain.setValueAtTime(0, t)
+      volume.gain.linearRampToValueAtTime(0.055, t + 0.018)
+      volume.gain.exponentialRampToValueAtTime(0.0001, t + 0.64)
+      tone.connect(volume).connect(mix)
+      tone.onended = () => {
+        tone.disconnect()
+        volume.disconnect()
+      }
+      tone.start(t)
+      tone.stop(t + 0.65)
+      return tone
+    }),
+    cue,
+    beep: oneShot(beep),
+    zap: oneShot(() => {
+      const lamp = effects.get('off')
+      if (lamp) return shortCircuit(ctx, lamp.panner)
+    }),
+    squeak: oneShot((second: boolean, together: boolean) => {
+      chirp(ctx, listener.gain, second)
+      return chirp(ctx, listener.gain, !second, together ? 0.05 : 0.31)
+    }),
     loadDisc: () => driveSound(ctx, rollers),
-    honk: () => doubleHonk(ctx, horn),
+    honk: oneShot(() => doubleHonk(ctx, horn)),
     dispose,
   }
 }
@@ -197,9 +239,14 @@ export function usePlayback() {
   const [muted, setMuted] = useState(false)
   const [phase, setPhase] = useState<Phase>('off')
   const [stage, setStage] = useState<ReturnType<typeof soundStage>>()
+  // Rapid taps can share a render. Bind each media element only once.
+  const audio = useRef<ReturnType<typeof soundStage> | null>(null)
   function enableAudio(beepDelay?: number) {
-    const rig = stage ?? soundStage([music.ambient, video], voice, music.keyboard, mouse)
-    if (!stage) setStage(rig)
+    if (!audio.current) {
+      audio.current = soundStage([music.ambient, video], voice, music.keyboard, mouse)
+      setStage(audio.current)
+    }
+    const rig = audio.current
     void rig.listener.context.resume().then(() => {
       if (beepDelay !== undefined) rig.beep(beepDelay)
     })
@@ -246,9 +293,7 @@ export function usePlayback() {
 
   function squeak(second: boolean, together: boolean) {
     if (phase !== 'off') return
-    const { listener } = enableAudio()
-    chirp(listener.context, listener.gain, second)
-    chirp(listener.context, listener.gain, !second, together ? 0.05 : 0.31)
+    enableAudio().squeak(second, together)
   }
   function honk() {
     if (phase === 'off') enableAudio().honk()
@@ -256,10 +301,8 @@ export function usePlayback() {
 
   function clickMouse() {
     if (phase !== 'off') return
-    enableAudio()
+    enableAudio().playMouse()
     setMouseTap(performance.now())
-    mouse.currentTime = 0
-    void mouse.play().catch(() => {})
   }
   const stop = useCallback(() => {
     inserting.current = false
@@ -386,6 +429,7 @@ export function usePlayback() {
     pomodoro,
     clockAction: deadline === null ? 'Start 25-minute Pomodoro' : 'Cancel Pomodoro',
     deadline,
+    ambient: music.ambient,
     playing: music.isPlaying,
     notes: music.isPlaying,
   }

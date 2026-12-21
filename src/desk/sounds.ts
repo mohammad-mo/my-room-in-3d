@@ -1,3 +1,23 @@
+// A compound effect stays busy until its last scheduled source ends.
+export function oneShot<Args extends unknown[]>(
+  start: (...args: Args) => AudioScheduledSourceNode | undefined,
+) {
+  let playing = false
+  return (...args: Args) => {
+    if (playing) return
+    const last = start(...args)
+    if (!last) return
+    playing = true
+    last.addEventListener(
+      'ended',
+      () => {
+        playing = false
+      },
+      { once: true },
+    )
+  }
+}
+
 // Short original toy chirps. A pair of slightly different pitch curves
 // lets the two figures answer one another without loading audio assets.
 export function chirp(ctx: AudioContext, output: AudioNode, second: boolean, delay = 0) {
@@ -19,7 +39,10 @@ export function chirp(ctx: AudioContext, output: AudioNode, second: boolean, del
     tone.connect(gain).connect(pan)
     tone.start(start)
     tone.stop(start + 0.185)
-    if (i) tone.onended = () => pan.disconnect()
+    if (i) {
+      tone.onended = () => pan.disconnect()
+      return tone
+    }
   }
 }
 
@@ -74,6 +97,7 @@ export function bassMeter(input: AudioNode) {
 // Two reeds share a short breath of air. The pressure dips at the end of
 // each toot and the second one sustains a little longer.
 export function doubleHonk(ctx: AudioContext, output: AudioNode, volume = 1) {
+  let last: OscillatorNode | undefined
   const wave = ctx.createPeriodicWave(
     new Float32Array(8),
     new Float32Array([0, 1, 0.69, 0.43, 0.22, 0.11, 0.09, 0.04]),
@@ -100,8 +124,10 @@ export function doubleHonk(ctx: AudioContext, output: AudioNode, volume = 1) {
       reed.connect(gain)
       reed.start(start)
       reed.stop(end + 0.085)
+      last = reed
     }
   }
+  return last
 }
 
 // Short gear whirr with a pickup click and a softer stop as the rollers seat the disc.
@@ -146,4 +172,5 @@ export function shortCircuit(ctx: AudioContext, output: AudioNode) {
   arc.connect(output)
   arc.onended = () => arc.disconnect()
   arc.start()
+  return arc
 }

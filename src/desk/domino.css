@@ -1,0 +1,153 @@
+.domino,
+.domino-award {
+  position: absolute;
+  z-index: 20;
+  color: #fff;
+  font:
+    600 15px / 1.35 "DM Sans Variable",
+    sans-serif;
+  small {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 4px;
+    font-size: 11px;
+    color: #cabbff;
+    letter-spacing: 0.035em;
+  }
+}
+.domino {
+  inset: 0;
+  touch-action: none;
+  .domino-shade {
+    position: absolute;
+    inset: 0;
+    background: #020207;
+    opacity: 0;
+    transition: opacity 850ms;
+  }
+  &[data-domino="dark"] .domino-shade {
+    transition: none;
+    opacity: 1;
+  }
+  &[data-domino="notify"] .domino-shade {
+    opacity: 0.25;
+    transition-duration: 450ms;
+  }
+  button {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    position: absolute;
+    right: max(20px, env(safe-area-inset-right));
+    top: max(20px, env(safe-area-inset-top));
+    border: 1px solid #fff3;
+    border-radius: 30px;
+    background: #141127ad;
+    padding: 11px 16px;
+    cursor: pointer;
+    font-size: 13px;
+    color: inherit;
+    &:hover,
+    &:focus-visible {
+      background: #362d53;
+    }
+  }
+  &[data-domino="dark"] button:not(:hover, :focus-visible) {
+    opacity: 0;
+  }
+}
+.domino-message,
+.domino-award {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  border-radius: 20px;
+  padding: 15px 20px;
+  background: #171425eb;
+  border: 1px solid #fff3;
+  box-shadow: 0 12px 38px #04031052;
+  backdrop-filter: blur(16px);
+  animation: domino-in 360ms ease-out both;
+}
+.domino-message {
+  bottom: max(8%, env(safe-area-inset-bottom));
+  font-size: clamp(14px, 2vw, 17px);
+  i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ff554d;
+  }
+  span {
+    margin-left: auto;
+    color: #ddd9ee;
+  }
+}
+.domino-award {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  top: max(6%, env(safe-area-inset-top));
+  @media (max-width: 760px) {
+    top: calc(76px + env(safe-area-inset-top));
+  }
+  svg {
+    color: #ffd37a;
+  }
+  animation:
+    domino-in 320ms ease-out both,
+    domino-out 450ms 3650ms both;
+}
+.zorin .z-window.z-domino {
+  z-index: 9;
+  --w: 78%;
+  --h: 72%;
+  pointer-events: none;
+  .z-bar {
+    justify-content: center;
+    padding: 10px;
+    font-size: 18px;
+  }
+  .z-terminal {
+    padding: 4% 5%;
+    font-size: 3.2cqw;
+    div {
+      width: 11ch;
+      overflow: hidden;
+      animation: domino-type 550ms steps(11) both;
+    }
+    strong {
+      display: block;
+      margin-top: 3%;
+      color: #ffcb71;
+      animation: domino-in 180ms 580ms both;
+    }
+  }
+}
+@keyframes domino-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes domino-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes domino-type {
+  from {
+    width: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .domino-message,
+  .domino-award,
+  .zorin .z-domino .z-terminal :is(div, strong) {
+    animation: none;
+  }
+}

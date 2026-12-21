@@ -11,6 +11,7 @@ const peak = new T.Color('#97ffdd')
 type FeedbackProps = Pick<ReturnType<typeof workstation>, 'mic' | 'earbuds' | 'input'> &
   Pick<Playback, 'typing' | 'mouseTap'> & {
     dirty: RefObject<boolean>
+    sliding: boolean
     glow: T.Texture
     taps: number
     open: boolean
@@ -21,6 +22,7 @@ export function Feedback({
   input,
   typing,
   mouseTap,
+  sliding,
   dirty,
   mic,
   earbuds,
@@ -58,7 +60,7 @@ export function Feedback({
   }, [open, earbuds, invalidate])
   useFrame(() => {
     const now = performance.now()
-    if (input.update(now, dirty)) invalidate()
+    if (input.update(now, dirty, sliding)) invalidate()
     const motion = lid.current
     if (motion.duration) {
       const t = reduce.matches ? 1 : Math.min(1, (now - motion.start) / motion.duration)

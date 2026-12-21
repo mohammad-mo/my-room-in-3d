@@ -10,6 +10,7 @@ export type Jump = {
   first: Toy
   start: number
   together: boolean
+  panic?: boolean
   trick: boolean
   swapped: boolean
 }
@@ -157,7 +158,7 @@ export function ShelfEffects({
         }
       }
       if (sparks.current) {
-        sparks.current.visible = jump.trick && elapsed < 1550
+        sparks.current.visible = (jump.trick || !!jump.panic) && elapsed < 1550
         if (sparks.current.visible) {
           for (const [i, bolt] of sparks.current.children.entries()) {
             const progress = reduce.matches ? 0.45 : Math.min(1, elapsed / 1550)
@@ -175,7 +176,7 @@ export function ShelfEffects({
       }
       const sprite = love.current
       const t = T.MathUtils.clamp(elapsed / 1800, 0, 1)
-      sprite.visible = jump.together && t < 1
+      sprite.visible = jump.together && !jump.panic && t < 1
       if (sprite.visible) {
         sprite.position.y = reduce.matches ? 27 : 24.5 + 8 * Math.sqrt(t)
         sprite.scale.setScalar(

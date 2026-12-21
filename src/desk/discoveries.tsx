@@ -6,7 +6,15 @@ import { useMicrophone } from './microphone'
 import { effects } from './render'
 import { paint } from './textures'
 
-export type Focus = 'usb' | 'fortune' | 'mic' | 'arcade' | 'ticket' | 'home' | null
+export type Focus =
+  | 'zorin'
+  | 'usb'
+  | 'fortune'
+  | 'mic'
+  | 'arcade'
+  | 'ticket'
+  | 'home'
+  | null
 const jokes = [
   ['It works', 'on my mug.'],
   ['404', 'Coffee', 'not found.'],
@@ -76,7 +84,8 @@ export function useDiscoveries(busy: boolean, brew: number) {
   const book = { open, setOpen }
   const [focus, setFocus] = useState<Focus>(null)
   const [file, setFile] = useState(0)
-  const [wearing, setWearing] = useState(false)
+  const [vision, setVision] = useState<number | null>(null)
+  const wearing = vision !== null
   const [outage, setOutage] = useState(false)
   const [rain, setRain] = useState(false)
   const [finished, setFinished] = useState<number | null>(null)
@@ -101,14 +110,9 @@ export function useDiscoveries(busy: boolean, brew: number) {
     return () => clearTimeout(timer)
   }, [brew])
   useEffect(() => {
-    if (!wearing) return
-    const timer = window.setTimeout(() => setWearing(false), 6500)
-    return () => clearTimeout(timer)
-  }, [wearing])
-  useEffect(() => {
     if (blocked) {
       setMenu(false)
-      setWearing(false)
+      setVision(null)
     }
   }, [blocked])
   useEffect(() => {
@@ -162,13 +166,13 @@ export function useDiscoveries(busy: boolean, brew: number) {
   }, [mic.state, focus])
   function close() {
     setFocus(null)
-    setWearing(false)
+    setVision(null)
     setMenu(false)
     setOutage(false)
     mic.stop()
   }
   const escapeKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.key === 'Escape' && !book.open && !busy) close()
+    if (e.key === 'Escape' && !e.defaultPrevented && !book.open && !busy) close()
   })
   useEffect(() => {
     const handler = (e: KeyboardEvent) => escapeKey(e)
@@ -185,7 +189,8 @@ export function useDiscoveries(busy: boolean, brew: number) {
     menu,
     setMenu,
     wearing,
-    setWearing,
+    vision,
+    setVision,
     outage,
     setOutage,
     rain,
@@ -197,6 +202,9 @@ export function useDiscoveries(busy: boolean, brew: number) {
     mic,
     file,
     setFile,
+    openDesktop() {
+      setFocus('zorin')
+    },
     showTicket() {
       setFocus('ticket')
     },

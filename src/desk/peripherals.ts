@@ -93,8 +93,13 @@ function animateInput(keys: T.Mesh, button: T.Mesh) {
     click(start: number) {
       click = start
     },
-    update(now: number, dirty: { current: boolean }) {
-      if (typing === -Infinity && click === -Infinity) return false
+    update(now: number, dirty: { current: boolean }, sliding: boolean) {
+      if (
+        typing === -Infinity &&
+        click === -Infinity &&
+        button.layers.isEnabled(1) === sliding
+      )
+        return false
       if (typing !== -Infinity) {
         const age = now - typing
         for (const { vertices } of pressed) {
@@ -128,13 +133,15 @@ function animateInput(keys: T.Mesh, button: T.Mesh) {
         button.geometry.computeVertexNormals()
         if (age > doubleClickGap + 137) click = -Infinity
       }
+      // The shell shares the moving mouse's render pass through impact and recoil.
+      const dynamicButton = sliding || click !== -Infinity
       if (
         keys.layers.isEnabled(1) !== (typing !== -Infinity) ||
-        button.layers.isEnabled(1) !== (click !== -Infinity)
+        button.layers.isEnabled(1) !== dynamicButton
       )
         dirty.current = true
       keys.layers.set(typing === -Infinity ? 0 : 1)
-      button.layers.set(click === -Infinity ? 0 : 1)
+      button.layers.set(dynamicButton ? 1 : 0)
       return typing !== -Infinity || click !== -Infinity
     },
   }

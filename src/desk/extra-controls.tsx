@@ -4,6 +4,7 @@ import {
   CloudRain,
   Coffee,
   Glasses,
+  Laptop,
   Mic,
   MicOff,
   MoonStar,
@@ -67,15 +68,18 @@ export function Atmosphere({
             Power outage
           </button>
           <hr />
+          <button type="button" onClick={e.openDesktop}>
+            <Laptop /> Zorin OS
+          </button>
           <button
             type="button"
             onClick={() => {
               e.setMenu(false)
-              e.setWearing(!e.wearing)
+              e.setVision(e.wearing ? null : 0)
             }}
           >
             <Glasses />
-            {e.wearing ? 'Remove glasses' : 'Wear glasses'}
+            {e.wearing ? 'Remove glasses' : 'Developer Vision'}
           </button>
           <button type="button" onClick={e.read}>
             <Coffee />
@@ -180,14 +184,6 @@ export function MicrophoneOffer({ mic }: { mic: Discoveries['mic'] }) {
       <button type="button" aria-label="Dismiss microphone" onClick={mic.stop}>
         <X />
       </button>
-    </div>
-  )
-}
-export function Lenses() {
-  return (
-    <div className="lenses" aria-hidden="true">
-      <div />
-      <div />
     </div>
   )
 }

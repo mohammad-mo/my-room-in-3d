@@ -9,6 +9,13 @@ function track(src: string, volume: number, loop = false) {
   return audio
 }
 
+export function playOnce(clip: HTMLAudioElement) {
+  // paused is already false while the first play() is buffering.
+  if (!clip.paused && !clip.ended) return
+  if (clip.currentTime) clip.currentTime = 0
+  void clip.play().catch(() => {})
+}
+
 // Keep separate elements per mounted scene. An HTML audio element can
 // only be bound to a Web Audio source once, even after disconnecting it.
 export function useRoomAudio() {
@@ -34,17 +41,13 @@ export function useRoomAudio() {
     if (ambient.paused) void ambient.play().catch(() => setPlaying(false))
     else ambient.pause()
   }
-  function replay(clip: HTMLAudioElement) {
-    clip.currentTime = 0
-    void clip.play().catch(() => {})
-  }
   return {
     ambient,
     keyboard,
     voice,
     isPlaying,
     toggleAmbient,
-    playKeyboard: () => replay(keyboard),
-    playGreeting: () => replay(voice),
+    playKeyboard: () => playOnce(keyboard),
+    playGreeting: () => playOnce(voice),
   }
 }

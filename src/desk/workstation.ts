@@ -197,8 +197,12 @@ function displays(m: Model) {
     m.box(base, trim, 0, -0.8, 9.3 * s, 25.61, 0.14, 3.65, 0.067)
     m.mesh(base, plate(3.84, 1.63, 0.43, 0.36, 0.076), aluminum, x, -0.37, 12.12)
   }
-  pavilion(m, base, code)
+  const displayMatrix = pavilion(m, base, code)
+  // Write zero alpha into the canvas for the desktop, retaining depth so
+  // objects in front of the glass still occlude it in both render passes.
+  code.blending = T.NoBlending
   return {
+    displayMatrix,
     screen,
     code,
     drivers,
@@ -336,7 +340,8 @@ export function workstation(
   }
   const frames = m.root.children.filter((o) => o.name === 'frames')
   for (const o of frames) o.raycast = () => {}
-  m.box(m.root, hit, -29.44, 14.2, -19.64, 14, 2.4, 6).name = 'glasses'
+  const glasses = m.box(m.root, hit, -29.44, 14.2, -19.64, 14, 2.4, 6)
+  glasses.name = 'glasses'
   const notes = group(m.root, -36, 0.41, 18, 0.16)
   m.box(notes, '#e1cc9d', 0, 0.12, 0, 10.6, 0.24, 10.6, 0.07).name = 'notes'
   m.box(notes, hit, 0, 0.23, 0, 11, 0.5, 11).name = 'notes'
@@ -417,6 +422,7 @@ export function workstation(
   }
   star.closePath()
   const bus = group(m.root, ...busPosition, busYaw)
+  bus.name = 'bus-badge'
   const badge = m.mesh(bus, sheet(star, 0.13, 0.035), lit('#ffdc45'), 1.8, 5.75, 0)
   badge.rotation.y = -0.42
   badge.raycast = () => {}
@@ -443,6 +449,7 @@ export function workstation(
   figure.name = 'figure'
   plush.name = 'plush'
   function resizeTargets(narrow: boolean) {
+    glasses.scale.set(1, narrow ? 2.6 : 1, narrow ? 1.5 : 1)
     earbuds.target.scale.set(narrow ? 1.65 : 1, 1, narrow ? 2.45 : 1.35)
     busTarget.scale.set(narrow ? 1.24 : 1, narrow ? 2.4 : 1, 1)
     figure.scale.set(narrow ? 1.05 : 1, narrow ? 1.9 : 1, narrow ? 1.6 : 1)
@@ -463,6 +470,7 @@ export function workstation(
     m,
     input,
     frames,
+    glasses,
     drawer,
     mic,
     earbuds,

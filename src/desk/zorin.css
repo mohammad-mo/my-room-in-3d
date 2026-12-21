@@ -1,0 +1,735 @@
+.zorin {
+  --panel: 36px;
+  --dock: clamp(40px, 12.8cqw, 58px);
+  --blue: #007fc8;
+  --pale: #d7efff;
+  --ink: #203647;
+  --chrome: #eff4f7;
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  overflow: hidden;
+  isolation: isolate;
+  color: white;
+  background: #33769a;
+  font:
+    500 14px / 1.4 system-ui,
+    sans-serif;
+  user-select: none;
+  outline: none;
+
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    cursor: pointer;
+    border-radius: 7px;
+    &:hover:not(:disabled) {
+      background-color: #75b9df38;
+    }
+    &:focus-visible {
+      outline: 2px solid #50c2ff;
+      outline-offset: -2px;
+    }
+    &:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+  }
+  svg {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+  .z-sunset,
+  .z-desert {
+    overflow: hidden;
+    position: relative;
+    background: center / cover no-repeat;
+  }
+  > .z-sunset,
+  > .z-desert {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  .z-desert {
+    background-image: url(/evening-desert.jpg);
+  }
+  .z-sunset {
+    image-rendering: pixelated;
+  }
+  .z-panel,
+  .z-dock,
+  .z-launcher {
+    position: absolute;
+    background: #102431d9;
+    backdrop-filter: blur(20px);
+    z-index: 12;
+    box-shadow:
+      0 6px 26px #001c3236,
+      inset 0 0 0 1px #ffffff18;
+  }
+  .z-panel {
+    inset: 0 0 auto;
+    height: var(--panel);
+    padding: 0 7px;
+    display: flex;
+    gap: 6px;
+    color: #d5efff;
+    font-size: 13px;
+    font-weight: 650;
+    button {
+      padding: 0 9px;
+    }
+  }
+  .z-status {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+  }
+  .z-exit {
+    color: white;
+  }
+  .z-workspace {
+    position: absolute;
+    inset: var(--panel) 0 calc(var(--dock) + 24px);
+  }
+  .z-shortcuts {
+    position: absolute;
+    inset: 8px auto 0 8px;
+    display: flex;
+    flex-flow: column wrap;
+    align-content: flex-start;
+    gap: 6px;
+    button {
+      flex-direction: column;
+      width: 90px;
+      height: clamp(72px, 14cqh, 104px);
+      font-size: 13px;
+      font-weight: 650;
+      text-shadow:
+        0 1px 5px #000,
+        0 1px 3px #000a;
+      &:hover {
+        background: #12354c40;
+      }
+    }
+    img {
+      width: 54px;
+      border: 2px solid white;
+      box-shadow: 0 2px 6px #0003;
+    }
+    svg {
+      width: 42px;
+      height: 42px;
+      stroke: #e6edf2;
+      fill: #fff;
+      filter: drop-shadow(0 2px 2px #122c4544);
+    }
+    .lucide-trash-2 {
+      fill: #8c979d;
+      stroke: #ced8db;
+    }
+    .lucide-file-text {
+      stroke: #b7c4c9;
+      stroke-width: 1.2;
+    }
+  }
+  .z-folder {
+    position: relative;
+    display: grid;
+    place-items: end;
+    width: 48px;
+    height: 37px;
+    margin-top: 5px;
+    background: linear-gradient(#85d4ff 4px, #c3ebff 5px);
+    border-radius: 3px;
+    box-shadow: 0 2px 4px #0f395630;
+    &::before {
+      content: "";
+      position: absolute;
+      top: -5px;
+      width: 25px;
+      height: 6px;
+      left: 0;
+      background: #85d4ff;
+      clip-path: polygon(0 0, 78% 0, 100% 100%, 0 100%);
+    }
+    svg {
+      width: 19px;
+      height: 19px;
+      fill: #0799d9;
+      stroke: #0799d9;
+      margin: 4px;
+      filter: none;
+    }
+  }
+  .z-dock {
+    display: flex;
+    gap: 2px;
+    padding: 6px;
+    border-radius: 18px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    background: #121e28b8;
+    button {
+      position: relative;
+      width: var(--dock);
+      height: var(--dock);
+      border-radius: 12px;
+      &[aria-pressed="true"],
+      &[aria-expanded="true"] {
+        background: #e2f5ff2b;
+      }
+      &[data-running="true"]::after {
+        content: "";
+        position: absolute;
+        width: 4px;
+        height: 4px;
+        bottom: 0;
+        background: #cbefff;
+        border-radius: 4px;
+      }
+      > svg {
+        width: 70%;
+        height: 70%;
+      }
+    }
+  }
+  .z-icon {
+    display: grid;
+    place-items: center;
+    width: 70%;
+    aspect-ratio: 1;
+    border-radius: 24%;
+    box-shadow:
+      inset 0 1px 1px #ffffff60,
+      0 1px 4px #09111b40;
+    color: white;
+    svg {
+      width: 65%;
+      height: 65%;
+    }
+  }
+  .z-files-icon {
+    background: linear-gradient(#35c1fc 15%, #ffe082 15% 23%, #5285a3 23%);
+    svg {
+      fill: #fff;
+    }
+  }
+  .z-terminal-icon {
+    background: linear-gradient(#475d6b, #233745);
+    border-radius: 12%;
+  }
+  .z-editor-icon {
+    background: linear-gradient(145deg, #fff, #cceaff);
+    color: #0083ce;
+  }
+  .z-pictures-icon {
+    background: linear-gradient(160deg, #ffb949, #ec497e 60%, #872c9d);
+  }
+  .z-music-icon {
+    background: linear-gradient(#47d892, #009d89);
+    border-radius: 50%;
+  }
+  .z-settings-icon {
+    background: linear-gradient(#8aa6b8, #516573);
+  }
+  .z-dismiss {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    cursor: default;
+    &:hover:not(:disabled) {
+      background: transparent;
+    }
+  }
+  .z-launcher {
+    bottom: calc(var(--dock) + 25px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 18px;
+    border-radius: 18px;
+    width: min(390px, 94%);
+    max-height: calc(100% - var(--dock) - var(--panel) - 36px);
+    overflow: auto;
+    label {
+      display: flex;
+      align-items: center;
+      padding: 10px 12px;
+      gap: 8px;
+      background: #0003;
+      border: 1px solid #ffffff36;
+      border-radius: 10px;
+    }
+    input {
+      outline: none;
+      width: 100%;
+      font-size: 16px;
+    }
+    > div {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin-top: 14px;
+    }
+    button {
+      flex-direction: column;
+      font-size: 13px;
+      padding: 12px 0;
+    }
+    .z-icon {
+      width: 40px;
+    }
+    p {
+      text-align: center;
+    }
+  }
+  .z-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .z-window {
+    --w: min(680px, 94%);
+    --h: min(430px, 91%);
+    position: absolute;
+    width: var(--w);
+    height: var(--h);
+    top: calc((100% - var(--h)) / 2 + var(--offset, 0px));
+    left: calc((100% - var(--w)) / 2 + var(--offset, 0px));
+    color: var(--ink);
+    background: white;
+    display: flex;
+    flex-direction: column;
+    border-radius: 13px;
+    box-shadow:
+      0 10px 34px #0d233344,
+      0 0 0 1px #17233140;
+    pointer-events: auto;
+    overflow: hidden;
+    outline: none;
+    &[data-active="true"] {
+      box-shadow:
+        0 18px 54px #00132366,
+        0 0 0 1px #14385352;
+    }
+    &[data-maximized="true"] {
+      --offset: 0px;
+      --w: 100%;
+      --h: 100%;
+      border-radius: 0;
+    }
+    > :last-child {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+  }
+  .z-editor-window {
+    --offset: -16px;
+  }
+  .z-terminal-window {
+    --offset: 16px;
+  }
+  .z-music-window {
+    --w: min(520px, 96%);
+    --h: min(260px, 93%);
+  }
+  .z-settings-window {
+    --w: min(420px, 96%);
+    --h: min(356px, 93%);
+  }
+  .z-bar {
+    display: flex;
+    align-items: center;
+    background: var(--chrome);
+    padding-right: 7px;
+    border-bottom: 1px solid #1939511f;
+    flex-shrink: 0;
+    button {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+    }
+    button:last-child {
+      background-color: #dbe5ea;
+    }
+    button:last-child:hover {
+      background: #ff6767;
+      color: white;
+    }
+    button svg {
+      width: 15px;
+    }
+  }
+  .z-grab {
+    height: 46px;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-left: 14px;
+    cursor: move;
+    touch-action: none;
+    .z-icon {
+      width: 23px;
+    }
+  }
+  .z-files {
+    display: grid;
+    grid-template-columns: 155px 1fr;
+    nav {
+      background: #eff4f7;
+      padding: 12px 8px;
+    }
+    nav button {
+      width: 100%;
+      padding: 11px;
+      justify-content: flex-start;
+      gap: 12px;
+    }
+    [aria-current="true"] {
+      background: var(--pale);
+      color: #005d96;
+    }
+  }
+  .z-path {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #f8fafc;
+    padding: 5px 10px;
+    font-size: 13px;
+    button {
+      height: 32px;
+      width: 32px;
+    }
+  }
+  .z-file-grid {
+    display: flex;
+    gap: 6px;
+    padding: 16px;
+    flex-wrap: wrap;
+    button {
+      width: 115px;
+      height: 90px;
+      flex-direction: column;
+    }
+    svg {
+      width: 40px;
+      height: 40px;
+      color: #398fbd;
+      stroke-width: 1.4;
+    }
+    .z-file-action {
+      font-size: 12px;
+      height: 30px;
+      flex-direction: row;
+      color: #557289;
+      svg {
+        width: 14px;
+        height: 14px;
+      }
+    }
+    p {
+      margin: 40px auto;
+      color: #526476;
+    }
+  }
+  .z-editor {
+    display: flex;
+    flex-direction: column;
+    textarea {
+      resize: none;
+      flex: 1;
+      width: 100%;
+      outline: none;
+      padding: 20px;
+      font:
+        15px / 1.65 ui-monospace,
+        monospace;
+      user-select: text;
+    }
+    button {
+      background: var(--pale);
+      padding: 12px;
+      color: #005592;
+    }
+    small {
+      background: var(--chrome);
+      padding: 6px 14px;
+      text-align: right;
+    }
+  }
+  .z-terminal {
+    color: #f0f9ff;
+    background: #101f2a;
+    padding: 16px;
+    font:
+      15px / 1.6 ui-monospace,
+      monospace;
+    user-select: text;
+    p {
+      margin: 0 0 12px;
+    }
+    b {
+      color: #8eecb8;
+    }
+    pre {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font: inherit;
+    }
+    label {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    input {
+      outline: none;
+      flex: 1;
+      min-width: 100px;
+      caret-color: #89d3ff;
+    }
+  }
+  .z-player {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    padding: 24px;
+    img {
+      width: 36%;
+      max-width: 290px;
+      aspect-ratio: 1;
+      border-radius: 10px;
+      object-fit: cover;
+    }
+    section {
+      flex: 1;
+    }
+    small,
+    section div {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #58768a;
+    }
+    h2 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-top: 8px;
+    }
+    input {
+      width: 100%;
+      accent-color: var(--blue);
+      margin: 12px 0 4px;
+    }
+    section div {
+      font-size: 12px;
+      justify-content: space-between;
+    }
+    button {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      color: white;
+      background: var(--blue);
+      &:hover:not(:disabled) {
+        background: #05649c;
+      }
+    }
+  }
+  .z-pictures {
+    display: flex;
+    flex-direction: column;
+    > :first-child {
+      flex: 1;
+    }
+    > :last-child {
+      display: flex;
+      padding: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    button {
+      padding: 9px 12px;
+      background: var(--chrome);
+    }
+    button:last-child {
+      margin-left: auto;
+    }
+    button[aria-pressed="true"] {
+      color: #005592;
+      background: var(--pale);
+    }
+  }
+  .z-settings {
+    padding: 18px;
+    h2 {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    button {
+      width: 100%;
+      height: 52px;
+      padding: 0 12px;
+      justify-content: start;
+      gap: 12px;
+    }
+    button[aria-pressed]::after {
+      content: "";
+      margin-left: auto;
+      width: 36px;
+      height: 20px;
+      border-radius: 12px;
+      background:
+        radial-gradient(circle at 10px 10px, white 7px, transparent 8px), #93a7b3;
+    }
+    button[aria-pressed="true"]::after {
+      background:
+        radial-gradient(circle at 26px 10px, white 7px, transparent 8px), var(--blue);
+    }
+  }
+}
+@container (max-width: 650px) or (max-height: 510px) {
+  .zorin {
+    --panel: 40px;
+    .z-window {
+      inset: 0 !important;
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+    }
+    .z-grab {
+      cursor: default;
+      height: 41px;
+    }
+    .z-bar button:nth-child(3) {
+      display: none;
+    }
+    .z-bar button {
+      width: 40px;
+      height: 40px;
+    }
+    .z-files {
+      display: block;
+      nav {
+        display: flex;
+        padding: 2px;
+      }
+    }
+    .z-file-grid {
+      padding: 10px;
+    }
+    .z-shortcuts {
+      gap: 0;
+      button {
+        height: clamp(68px, 13cqh, 92px);
+        width: 80px;
+      }
+    }
+    .z-pictures button {
+      font-size: 12px;
+      padding: 8px;
+    }
+    .z-terminal,
+    .z-editor textarea {
+      font-size: 16px;
+    }
+    .z-player {
+      padding: 16px;
+      gap: 14px;
+    }
+  }
+}
+@container (max-width: 490px) {
+  .zorin {
+    .z-menu span,
+    .z-status svg {
+      display: none;
+    }
+    .z-panel {
+      font-size: 12px;
+      gap: 0;
+    }
+    .z-status {
+      padding: 0 4px;
+    }
+    .z-player {
+      flex-direction: column;
+      justify-content: center;
+      section {
+        width: 100%;
+        flex: 0;
+      }
+      img {
+        width: min(190px, 42%);
+      }
+    }
+  }
+}
+@container (max-height: 510px) and (min-width: 540px) {
+  .zorin {
+    --dock: 40px;
+    .z-settings {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 16px;
+      padding: 6px 12px;
+      h2 {
+        display: none;
+      }
+    }
+    .z-player {
+      align-items: start;
+      padding: 8px 14px;
+      img {
+        max-width: 120px;
+      }
+      small {
+        display: none;
+      }
+      h2 {
+        margin: 0;
+      }
+      input {
+        margin: 3px 0;
+      }
+    }
+  }
+}
+
+/* The same desktop sits underneath the WebGL canvas and expands for input. */
+.pavilion-display {
+  position: fixed;
+  inset: 0;
+  width: 1280px;
+  height: 720px;
+  transform-origin: 0 0;
+  container-type: size;
+  overflow: hidden;
+  pointer-events: none;
+  &[data-expanded="true"] {
+    width: 100%;
+    height: 100%;
+    transform: none !important;
+    pointer-events: auto;
+    z-index: 12;
+  }
+  &[inert] {
+    .z-exit {
+      display: none;
+    }
+    .z-panel,
+    .z-dock,
+    .z-launcher {
+      backdrop-filter: none;
+    }
+    &[data-late="true"] {
+      filter: sepia(0.35) brightness(0.89);
+    }
+  }
+}

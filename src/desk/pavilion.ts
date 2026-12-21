@@ -247,11 +247,21 @@ export function pavilion(m: Model, base: T.Group, screen: T.Material) {
   screen.polygonOffset = true
   screen.polygonOffsetFactor = -1
   screen.polygonOffsetUnits = -1
-  m.plane(lid, screen, 0, 13.69, 0.47, 34.53, 19.425)
+  const width = 34.53,
+    height = 19.425
+  const panel = m.plane(lid, screen, 0, 13.69, 0.47, width, height)
   m.plane(lid, emblem('#b4b4b2'), 0, 2.39, 0.4, 1.08, 1.08)
   m.plane(lid, emblem('#78bb3c'), 0, 12.88, -0.454, 4.19, 4.19).rotation.y = Math.PI
   m.cylinder(lid, gunmetal, 0, 24.13, 0.389, 0.24, 0.062).rotation.x = flat
   m.ball(lid, '#0e1221', 0, 24.13, 0.433, 0.15, 0.15, 0.04)
   m.ball(lid, '#838894', -0.04, 24.17, 0.469, 0.036)
   for (const x of [-3.1, -0.82, 0.82, 3.1]) m.ball(lid, dark, x, 24.13, 0.391, 0.059)
+
+  // The model is batched next. Preserve the transform from the upper-left
+  // corner of the live desktop to the actual glass, including the hinge tilt.
+  panel.updateWorldMatrix(true, false)
+  return panel.matrixWorld
+    .clone()
+    .multiply(new T.Matrix4().makeTranslation(-width / 2, height / 2, 0))
+    .scale(new T.Vector3(width / 1280, -height / 720, 1))
 }

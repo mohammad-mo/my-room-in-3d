@@ -1,4 +1,4 @@
-import { doubleHonk } from './desk/sounds'
+import { doubleHonk, oneShot } from './desk/sounds'
 
 /**
  * Car sound effects, synthesised with the Web Audio API rather than shipped as
@@ -8,7 +8,6 @@ import { doubleHonk } from './desk/sounds'
  */
 let context: AudioContext | null = null
 let noise: AudioBuffer | null = null
-let lastHitAt = 0
 
 function audio() {
   if (!context) {
@@ -36,14 +35,11 @@ function noiseBuffer(ctx: AudioContext) {
  * A bump. `strength` runs 0..1 and drives how loud and how bright the hit is,
  * so scraping a wall is a tap and a full speed crash is a bang.
  */
-export function playCarHit(strength: number) {
+export const playCarHit = oneShot((strength: number) => {
   const ctx = audio()
   if (!ctx) return
 
-  // Impacts arrive in bursts of contacts; one sound per bump is plenty.
   const now = ctx.currentTime
-  if (now - lastHitAt < 0.08) return
-  lastHitAt = now
 
   const force = Math.min(Math.max(strength, 0), 1)
   const gain = ctx.createGain()
@@ -69,10 +65,11 @@ export function playCarHit(strength: number) {
   thud.connect(gain)
   thud.start(now)
   thud.stop(now + 0.2)
-}
+  return thud
+})
 
 /** Glass giving up: a bright crack, then shards ringing as they fall. */
-export function playGlassBreak() {
+export const playGlassBreak = oneShot(() => {
   const ctx = audio()
   if (!ctx) return
 
@@ -92,6 +89,8 @@ export function playGlassBreak() {
   burst.start(now)
   burst.stop(now + 0.25)
 
+  let last: AudioScheduledSourceNode = burst
+  let end = now + 0.25
   for (let shard = 0; shard < 9; shard++) {
     const at = now + 0.05 + Math.random() * 0.7
     const ring = ctx.createGain()
@@ -105,11 +104,16 @@ export function playGlassBreak() {
     tone.connect(ring)
     tone.start(at)
     tone.stop(at + 0.2)
+    if (at + 0.2 > end) {
+      last = tone
+      end = at + 0.2
+    }
   }
-}
+  return last
+})
 
 /** Two-tone honk. */
-export function playCarHorn() {
+export const playCarHorn = oneShot(() => {
   const ctx = audio()
   if (!ctx) return
 
@@ -121,6 +125,7 @@ export function playCarHorn() {
   gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34)
   gain.connect(ctx.destination)
 
+  let last: OscillatorNode | undefined
   for (const frequency of [440, 554]) {
     const tone = ctx.createOscillator()
     tone.type = 'square'
@@ -128,12 +133,14 @@ export function playCarHorn() {
     tone.connect(gain)
     tone.start(now)
     tone.stop(now + 0.36)
+    last = tone
   }
-}
+  return last
+})
 
-export function playBusHorn(distance: number) {
+export const playBusHorn = oneShot((distance: number) => {
   if (document.hidden) return
   const ctx = audio()
   if (ctx?.state !== 'running') return
-  doubleHonk(ctx, ctx.destination, 1 / (1 + distance * 0.47))
-}
+  return doubleHonk(ctx, ctx.destination, 1 / (1 + distance * 0.47))
+})

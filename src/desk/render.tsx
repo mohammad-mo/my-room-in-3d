@@ -28,17 +28,23 @@ void main(){
 }`
 
 export function DeskRenderer({
+  desktop,
+  displayMatrix,
   dirty,
   onReady,
   watching,
   arcade,
 }: {
+  desktop: RefObject<HTMLDivElement | null>
+  displayMatrix: T.Matrix4
   dirty: RefObject<boolean>
   onReady: () => void
   watching: boolean
   arcade: boolean
 }) {
   const warmup = useRef(2)
+  const projection = useMemo(() => new T.Matrix4(), [])
+  const lastViewport = useRef({ width: 0, height: 0 })
   const quad = useRef<T.Mesh>(null)
   const { target, size, last, current, uniforms } = useMemo(() => {
     const target = new DisplayCache(1, 1, {
@@ -61,7 +67,7 @@ export function DeskRenderer({
     }
   }, [])
   useEffect(() => () => target.dispose(), [target])
-  useFrame(({ camera, gl, scene, invalidate }) => {
+  useFrame(({ camera, gl, scene, invalidate, size: viewport }) => {
     if (!quad.current) return
     // The desk and frame fit inside a 140 cm radius. Use some of the empty
     // space in front of them for depth precision on distant portrait views.
@@ -76,6 +82,27 @@ export function DeskRenderer({
     // Orbit damping can leave sub-pixel rounding noise after a wheel step.
     const moving = current.elements.some((v, i) => Math.abs(v - last.elements[i]) > 1e-8)
     if (moving) last.copy(current)
+    const resized =
+      lastViewport.current.width !== viewport.width ||
+      lastViewport.current.height !== viewport.height
+    if (desktop.current && (moving || resized)) {
+      lastViewport.current.width = viewport.width
+      lastViewport.current.height = viewport.height
+      // Share the camera projection with CSS, in CSS pixels rather than
+      // drawing-buffer pixels. WebGL handles depth, CSS only needs x/y/w.
+      const w = viewport.width / 2,
+        h = viewport.height / 2
+      projection
+        .makeScale(w, -h, 1)
+        .setPosition(w, h, 0)
+        .multiply(current)
+        .multiply(displayMatrix)
+      const e = projection.elements
+      e[2] = e[6] = e[14] = 0
+      e[8] = e[9] = e[11] = 0
+      e[10] = 1
+      desktop.current.style.transform = `matrix3d(${e.join(',')})`
+    }
     const mask = camera.layers.mask
     if (moving || watching) {
       // Draw directly during camera motion. Playback uses the native video

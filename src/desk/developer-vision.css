@@ -1,0 +1,239 @@
+.desk-view .vision {
+  --accent: #a4ffdf;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+
+  .vision-lenses {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 110%;
+    height: auto;
+    max-height: 84%;
+    transform: translate(-50%, -50%);
+    opacity: 0.58;
+    animation: put-on 480ms ease-out;
+  }
+  .vision-tools {
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top), var(--inset) * 0.77);
+    left: max(var(--inset), env(safe-area-inset-left));
+    gap: 6px;
+    padding-left: 16px;
+    font-weight: 650;
+    z-index: 1;
+    > svg {
+      color: var(--accent);
+      margin-right: 3px;
+    }
+    button:last-child {
+      margin-left: -6px;
+    }
+  }
+  .vision-pins button {
+    visibility: hidden;
+    clip-path: circle(50%);
+    position: absolute;
+    left: -21px;
+    top: -21px;
+    background: transparent;
+    span,
+    svg {
+      background: #19172ee0;
+      border: 1px solid #d5c9ffba;
+      box-shadow:
+        0 0 0 4px #d2bdff24,
+        0 1px 5px #1812268c;
+      border-radius: 50%;
+    }
+    span {
+      width: 16px;
+      height: 16px;
+      display: grid;
+      place-items: center;
+      &::after {
+        content: "";
+        width: 6px;
+        height: 6px;
+        background: #e4d7ff;
+        border-radius: 50%;
+      }
+    }
+    &:focus-visible {
+      box-shadow: inset 0 0 0 2px white;
+    }
+    &:hover span {
+      border-color: white;
+      box-shadow: 0 0 0 6px #d2bdff50;
+    }
+    svg {
+      box-sizing: border-box;
+      width: 32px;
+      height: 32px;
+      padding: 6px;
+      background: var(--accent);
+      color: #141627;
+      border-color: white;
+      box-shadow:
+        0 0 0 5px #9effdd38,
+        0 1px 6px #15172c99;
+    }
+  }
+  .vision-card {
+    display: block;
+    position: absolute;
+    bottom: max(16px, env(safe-area-inset-bottom), var(--inset) * 0.83);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(568px, 100% - 32px);
+    border-radius: 22px;
+    padding: 16px 20px;
+    background: #141124ed;
+    box-sizing: border-box;
+    cursor: default;
+    strong {
+      display: block;
+      font-size: 17px;
+      line-height: 26px;
+      letter-spacing: -0.025em;
+    }
+    p {
+      font-size: 14px;
+      line-height: 1.45;
+      color: #e0dcee;
+      margin: 8px 0 12px;
+      min-height: 2.9em;
+    }
+  }
+  .vision-nav {
+    display: flex;
+    align-items: center;
+    position: absolute;
+    right: 8px;
+    top: 8px;
+    color: #d7cdf8;
+    font:
+      12px ui-monospace,
+      monospace;
+  }
+  .vision-code {
+    display: flex;
+    gap: 12px;
+    align-items: baseline;
+    color: var(--accent);
+    font:
+      12px / 1.5 ui-monospace,
+      monospace;
+    border-top: 1px solid #ffffff20;
+    padding-top: 10px;
+    user-select: text;
+    samp {
+      font: inherit;
+      color: #c7b5ff;
+    }
+    code {
+      overflow-wrap: anywhere;
+      font: inherit;
+    }
+  }
+  @media (max-aspect-ratio: 1) {
+    .vision-lenses {
+      width: 126%;
+    }
+  }
+  @media (max-width: 580px) {
+    .vision-tools {
+      top: max(16px, env(safe-area-inset-top));
+      font-size: 13px;
+    }
+    .vision-card {
+      padding: 14px 16px;
+      strong {
+        font-size: 15px;
+      }
+      p {
+        font-size: 13px;
+      }
+    }
+    .vision-nav {
+      top: 6px;
+      right: 3px;
+    }
+    .vision-code {
+      display: grid;
+      gap: 3px;
+      font-size: 11px;
+    }
+  }
+  @media (max-height: 570px) and (orientation: landscape) {
+    .vision-tools {
+      top: max(8px, env(safe-area-inset-top));
+    }
+    .vision-card {
+      width: min(680px, 100% - 24px);
+      bottom: max(6px, env(safe-area-inset-bottom));
+      padding: 7px 14px;
+      border-radius: 16px;
+      strong {
+        font-size: 14px;
+        line-height: 20px;
+      }
+      p {
+        font-size: 12px;
+        line-height: 1.3;
+        margin: 5px 0;
+        min-height: 0;
+      }
+    }
+    .vision-nav {
+      top: -4px;
+      right: 2px;
+    }
+    .vision-code {
+      display: flex;
+      gap: 8px;
+      font-size: 11px;
+      padding-top: 4px;
+    }
+  }
+  @media (min-width: 520px) and (max-height: 360px) {
+    .vision-card {
+      padding-block: 5px;
+      p {
+        margin: 4px 0;
+      }
+    }
+    .vision-nav button {
+      height: 32px;
+    }
+  }
+  @media (max-width: 355px) {
+    .vision-card strong {
+      font-size: 14px;
+    }
+    .vision-nav {
+      font-size: 11px;
+      button {
+        min-width: 36px;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vision-lenses {
+      animation: none;
+    }
+  }
+}
+@media (max-width: 530px) {
+  .desk-view .vision ~ header .utilities > :not(.vision-audio) {
+    display: none;
+  }
+}
+@keyframes put-on {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -40%) scale(0.94);
+  }
+}

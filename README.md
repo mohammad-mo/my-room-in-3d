@@ -42,8 +42,12 @@ the light near the bulb. Automatic late-night lighting runs from midnight to
 An occasional outage lasts 4.4 seconds. Use **Restore power** or Escape to
 end it early. Reduced motion disables surprise outages and freezes the weather.
 
-Click the clear frames to look through them for a few seconds. Click the
-sticky note to open the guestbook. Visitors can write a private note to Mohammad,
+Tap the clear frames or choose **Developer Vision** in Desk extras to inspect
+the desk. Tap a marker or use the left and right arrows to browse eight objects,
+their 3D outlines and code excerpts. Drag and zoom as usual. Use the reset
+button to return to the overview, then X or Escape to take off the glasses.
+
+Click the sticky note to open the guestbook. Visitors can write a private note to Mohammad,
 choose a paper color and optionally sign it. The mat always shows an invitation.
 
 Click the clock to start a 25-minute Pomodoro. The digits turn coral and count
@@ -51,9 +55,21 @@ down in minutes and seconds. Click again to cancel. A two-note chime and mint
 digits mark the finish, then the clock returns to Tehran time. The timer keeps
 running in a background tab and resets if you reload or leave the desk.
 
-The Pavilion starts on a screenshot of Mohammad’s Zorin OS desktop. Click either display to move the editor to the LG. Subsequent clicks swap the editor and landscape between displays. The pixel landscape moves with the
-wallpaper. Watch the lake shimmer, clouds drift and stars twinkle. A shooting
-star crosses the sky every 12 seconds. The glasses and polished wood pick up
+Click the Pavilion or choose **Desk extras → Zorin OS** to open the simulated
+desktop. The same live desktop appears on the 3D laptop, including open
+windows and the Tehran clock. Its default wallpaper is Greg Rakozy’s
+*Evening Desert* from the Zorin OS wallpaper package (Unsplash).
+
+The dock launches Files, Terminal, Text Editor, Pictures, Music and
+Settings. Try `help` in Terminal or open `docs/README.txt`. Commands only affect
+the simulated desktop and desk. The editor saves `TXT.txt` in this browser.
+Windows, wallpaper and Trash last for the current desk session. Music, rain,
+the lamp and the focus timer are shared with the 3D scene. Choose **Back to
+desk** or press Escape to return.
+
+Click the LG to swap the editor and landscape between displays. Reopening
+the Pavilion restores its desktop. Watch the lake shimmer, clouds drift and
+stars twinkle. A shooting star crosses the sky every 12 seconds. The glasses and polished wood pick up
 the image on the LG monitor. The sound button plays the ambient track.
 Musical notes rise from both speakers and the cones flex with the bass in
 each stereo channel. The combined bass gently brightens the wall behind
@@ -96,6 +112,13 @@ and hear [Joey’s “How you doin’?” greeting](https://pragmaticcomputingti
 from the cup. The recording is stored in `public/sound/joey.mp3`. Tap the mug
 or steam three times within three seconds to reveal Joey’s secret on the LG.
 Tap either screen to dismiss it or let it disappear after 4.5 seconds.
+
+Keep tapping to reach **five taps in three seconds** for the Domino Effect.
+The spill sets off a chain reaction across the desk. Use **Skip** or Escape
+to end it early. Switching tabs also stops the sequence. Finishing it unlocks
+**Controlled Chaos** in this browser. After a 30-second cooldown, another run
+can reveal a different phone message. The temporary Zorin terminal and console
+boot screen leave open apps and games untouched.
 
 The clicked K380 key moves first, then other keys follow the typing rhythm.
 The keyboard plays `public/sound/typing.wav`, a short mono excerpt with fades
