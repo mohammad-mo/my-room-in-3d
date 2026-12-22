@@ -66,11 +66,13 @@ function dustSeeds() {
 }
 
 export function Air({
+  fireflies,
   rain,
   dust,
   dustPosition,
   glow,
 }: {
+  fireflies: boolean
   rain: boolean
   dust: boolean
   dustPosition: T.Vector3
@@ -82,12 +84,19 @@ export function Air({
     () => new T.BufferAttribute(new Float32Array(seeds.length * 3), 3),
     [seeds],
   )
+  const flies = useMemo(
+    () => ({
+      positions: new T.BufferAttribute(new Float32Array(24), 3),
+      colors: new T.BufferAttribute(new Float32Array(24), 3),
+    }),
+    [],
+  )
   const invalidate = useThree((s) => s.invalidate)
   const last = useRef(-1)
   const reduced = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), [])
   useEffect(() => () => windowPane.map.dispose(), [windowPane])
   useEffect(() => {
-    if (!rain && !dust) return
+    if (!rain && !dust && !fireflies) return
     let timer: number
     function schedule() {
       clearInterval(timer)
@@ -103,10 +112,25 @@ export function Air({
       reduced.removeEventListener('change', schedule)
       document.removeEventListener('visibilitychange', schedule)
     }
-  }, [rain, dust, invalidate, reduced])
+  }, [rain, dust, fireflies, invalidate, reduced])
   useFrame(() => {
-    if (!rain && !dust) return
+    if (!rain && !dust && !fireflies) return
     const t = reduced.matches ? 0 : performance.now() / 1000
+    if (fireflies) {
+      for (let i = 0; i < flies.positions.count; i++) {
+        const [x, y, z, phase] = seeds[i]
+        const drift = t * (0.39 + 0.12 * z) + phase
+        const glow = 0.03 + Math.max(0, Math.sin(t * (1.15 + x * 0.42) + phase * 3)) ** 4
+        flies.positions.setXYZ(
+          i,
+          x * 69 + 7 * Math.sin(drift),
+          31 + y * 23 + 4 * Math.sin(drift * 1.6),
+          13 + z * 13 + 4 * Math.cos(drift),
+        )
+        flies.colors.setXYZ(i, glow, glow * 0.88, glow * 0.15)
+      }
+      flies.positions.needsUpdate = flies.colors.needsUpdate = true
+    }
     if (dust) {
       seeds.forEach(([x, y, z, offset], i) => {
         motes.setXYZ(
@@ -125,6 +149,25 @@ export function Air({
   })
   return (
     <>
+      <points
+        layers={effects}
+        visible={fireflies}
+        frustumCulled={false}
+        raycast={() => {}}
+      >
+        <bufferGeometry>
+          <primitive object={flies.positions} attach="attributes-position" />
+          <primitive object={flies.colors} attach="attributes-color" />
+        </bufferGeometry>
+        <pointsMaterial
+          map={glow}
+          vertexColors
+          transparent
+          size={9}
+          depthWrite={false}
+          blending={T.AdditiveBlending}
+        />
+      </points>
       <points
         layers={effects}
         visible={dust}

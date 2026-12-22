@@ -52,16 +52,27 @@ import { Feedback } from './feedback'
 import { Guestbook } from './guestbook'
 import { Lamp } from './lamp'
 import { Media } from './media'
+import { switches, useMonitorSleep, usePreference, useVisit } from './memory'
 import { busPosition } from './miniatures'
 import { rounded } from './parts'
 import { type PhoneView, phoneCenter, phoneTilt } from './phone'
 import { Phone } from './phone-view'
 import { type Playback, powerDelay, usePlayback } from './playback'
+import { warmMedia } from './preload'
 import { DeskRenderer } from './render'
 import { panelTilt, screenCenter } from './shelf'
 import { Steam } from './steam'
+import { Storm } from './storm'
 import { SunsetRun } from './sunset-run'
-import { type Jump, joeyCard, ShelfEffects, type Toy } from './surprises'
+import {
+  type Jump,
+  joeyCard,
+  ShelfEffects,
+  type Toy,
+  thoughtCard,
+  thoughts,
+} from './surprises'
+import { VolumeKnob } from './volume'
 import { workstation } from './workstation'
 import Zorin from './zorin'
 import '@fontsource-variable/dm-sans'
@@ -84,6 +95,7 @@ const hints: Record<string, string> = {
   glasses: 'Wear glasses · Developer Vision',
   insert: 'Insert Red Dead Redemption II disc',
   monitor: 'Swap screens',
+  volume: 'Drag up or right to raise speaker volume',
   laptop: 'Open Zorin OS',
   bus: 'Honk the school bus',
   figure: 'Jump · Double-tap for mischief',
@@ -465,6 +477,12 @@ type DeskActions = {
   extras: Discoveries
   late: boolean
   sunX: number
+  golden: number
+  fireflies: boolean
+  greeting: string
+  asleep: boolean
+  thought: string
+  monitorHint: string
   drawerOpen: boolean
   flipped: boolean
   toggleDrawer: () => void
@@ -501,6 +519,12 @@ function Scene({
   extras,
   late,
   sunX,
+  golden,
+  fireflies,
+  greeting,
+  asleep,
+  thought,
+  monitorHint,
   drawerOpen,
   flipped,
   toggleDrawer,
@@ -543,6 +567,7 @@ function Scene({
   ])
   const {
     m,
+    knob,
     input,
     frames,
     glasses,
@@ -576,6 +601,21 @@ function Scene({
   const narrow = useThree((s) => s.size.width < 630)
   useLayoutEffect(() => resizeTargets(narrow), [resizeTargets, narrow])
   const dirty = useRef(true)
+  useLayoutEffect(() => {
+    // Rotate the baked cup about the coaster, leaving its tilt animation free.
+    const flip = new T.Matrix4()
+      .makeRotationY(Math.PI)
+      .setPosition(2 * coaster[0] - 0.45, 0, 2 * coaster[2])
+    for (const part of m.root.children) {
+      if (part.name !== 'coffee' || !(part instanceof T.Mesh) || !part.material.visible)
+        continue
+      if (!!part.userData.left === (extras.mug === 'left')) continue
+      part.geometry.applyMatrix4(flip)
+      part.userData.left = extras.mug === 'left'
+    }
+    dirty.current = true
+    invalidate()
+  }, [m, extras.mug, invalidate])
   const sunLight = useRef<T.DirectionalLight>(null)
   const mission = useBusStage()
   const away = mission !== 'parked' && mission !== 'rescued'
@@ -596,12 +636,12 @@ function Scene({
     for (const frame of frames) frame.visible = !wearing
     glasses.layers.set(wearing ? 1 : 0)
     if (sunLight.current) {
-      sunLight.current.position.x = sunX
+      sunLight.current.position.set(sunX, 120 - 78 * golden, 54)
       sunLight.current.shadow.needsUpdate = true
     }
     dirty.current = true
     invalidate()
-  }, [frames, glasses, wearing, invalidate, sunX])
+  }, [frames, glasses, wearing, invalidate, sunX, golden])
   useLayoutEffect(() => {
     if (!outage) return
     // Dim baked highlights along with the live lights. The battery-powered phone
@@ -700,7 +740,7 @@ function Scene({
     // Let each beat bloom gently and decay more slowly. Keep the room cached.
     const level = envelope.current
     envelope.current =
-      outage || reduce.matches || phase !== 'off'
+      asleep || outage || reduce.matches || phase !== 'off'
         ? 0
         : T.MathUtils.damp(level, bass, bass > level ? 14 : 5, delta)
     if (envelope.current < 0.001) envelope.current = 0
@@ -777,8 +817,15 @@ function Scene({
     }
   }, [gl, phase, phone, drawerOpen, focus, outage])
   const card = useMemo(
-    () => (domino.power ? bootScreen() : secret ? joeyCard() : null),
-    [secret, domino.power],
+    () =>
+      domino.power
+        ? bootScreen()
+        : secret
+          ? joeyCard()
+          : thought
+            ? thoughtCard(thought)
+            : null,
+    [secret, domino.power, thought],
   )
   useEffect(() => () => card?.dispose(), [card])
   useLayoutEffect(() => {
@@ -786,7 +833,7 @@ function Scene({
     const { screen, code, wallpaper, editorMap } = monitors
     spill.color.set(swapped ? '#929bff' : '#fe8cc4')
     screen.color.set(
-      phase === 'off' && !outage ? (late ? '#ffd4aa' : '#ffffff') : '#000000',
+      phase === 'off' && !outage && !asleep ? (late ? '#ffd4aa' : '#ffffff') : '#000000',
     )
     const live =
       !outage &&
@@ -806,7 +853,7 @@ function Scene({
     screen.map =
       arcade?.texture ?? meter ?? card ?? (swapped ? editorMap : wallpaper.texture)
     code.map = folder ?? (focus === 'usb' || swapped ? wallpaper.texture : editorMap)
-    reflect(phase === 'off' && !outage && !meter && !arcade)
+    reflect(phase === 'off' && !asleep && !outage && !meter && !arcade)
     invalidate()
     return () => {
       // Keep both original textures reachable for model disposal.
@@ -825,6 +872,7 @@ function Scene({
     led,
     reflect,
     card,
+    asleep,
     inserting,
     spill,
     focus,
@@ -834,6 +882,8 @@ function Scene({
     late,
   ])
   const animateWallpaper =
+    !asleep &&
+    (!thought || swapped) &&
     !arcade &&
     phase === 'off' &&
     phone === 'docked' &&
@@ -949,7 +999,31 @@ function Scene({
         watching={(phase !== 'off' && !inserting) || phone !== 'docked'}
       />
       <ShelfEffects root={m.root} glow={m.glow} jump={jumps} horn={horn} dirty={dirty} />
+      <VolumeKnob
+        knob={knob}
+        volume={playback.volume}
+        setVolume={playback.setVolume}
+        dirty={dirty}
+        enabled={
+          !focus &&
+          !outage &&
+          !drawerOpen &&
+          !domino.run &&
+          phone === 'docked' &&
+          phase === 'off'
+        }
+      />
       <Feedback
+        syncKeys={
+          !focus &&
+          !outage &&
+          !drawerOpen &&
+          !extras.menu &&
+          !extras.book.open &&
+          !domino.run &&
+          phone === 'docked' &&
+          phase === 'off'
+        }
         sliding={sliding}
         input={input}
         dirty={dirty}
@@ -962,7 +1036,18 @@ function Scene({
         open={open}
         reduce={reduce}
       />
+      {extras.storm &&
+        !outage &&
+        phase === 'off' &&
+        phone === 'docked' &&
+        !drawerOpen &&
+        !domino.run &&
+        !focus &&
+        extras.mic.state !== 'live' && (
+          <Storm stage={stage} dirty={dirty} layers={roomLights} />
+        )}
       <Air
+        fireflies={fireflies}
         rain={rain && !outage && phase === 'off' && phone === 'docked'}
         dustPosition={light.sprite.position}
         dust={lamp && phase === 'off' && phone === 'docked'}
@@ -977,6 +1062,7 @@ function Scene({
         brew={brew}
       />
       <Phone
+        greeting={greeting}
         outage={outage}
         stage={stage}
         quiet={phase !== 'off' || drawerOpen || outage || !!focus || !!domino.run}
@@ -1015,7 +1101,7 @@ function Scene({
         layers={roomLights}
         position={[-3, 32, -17]}
         color={swapped || domino.power || phase !== 'off' ? '#929bff' : '#fe8cc4'}
-        intensity={outage ? 0 : (920 - brightness * 540) * (late ? 0.6 : 1)}
+        intensity={outage || asleep ? 0 : (920 - brightness * 540) * (late ? 0.6 : 1)}
         distance={53}
       />
       <pointLight
@@ -1038,8 +1124,10 @@ function Scene({
         ref={sunLight}
         position-y={120}
         position-z={54}
-        color={new T.Color('#d1dff6').lerp(new T.Color('#fff2d6'), brightness)}
-        intensity={outage ? 0.035 : late ? 0.66 : 1.04 + 1.1 * brightness}
+        color={new T.Color('#d1dff6')
+          .lerp(new T.Color('#fff2d6'), brightness)
+          .lerp(new T.Color('#ff9d4b'), golden)}
+        intensity={outage ? 0.035 : late ? 0.66 : 1.04 + 1.1 * brightness + 1.7 * golden}
         castShadow
         shadow-autoUpdate={false}
         shadow-needsUpdate
@@ -1111,7 +1199,9 @@ function Scene({
                       ? earAction(open)
                       : secret && (name === 'monitor' || name === 'laptop')
                         ? 'Dismiss Joey’s message'
-                        : hints[name]
+                        : name === 'monitor'
+                          ? monitorHint
+                          : hints[name]
               : name === 'monitor'
                 ? inserting
                   ? 'Skip insertion'
@@ -1138,6 +1228,10 @@ function earAction(open: boolean) {
 export function DeskViewer() {
   const [ready, setReady] = useState(false)
   const playback = usePlayback()
+  const visit = useVisit(ready)
+  useEffect(() => {
+    if (ready) return warmMedia()
+  }, [ready])
   const { phase, playing, muted, stop } = playback
   const watching = phase !== 'off'
   const [drawerView, setDrawerView] = useState<'closed' | 'open' | 'photo'>('closed')
@@ -1157,7 +1251,7 @@ export function DeskViewer() {
   const [caseOpen, setCaseOpen] = useState(false)
   const toggleCase = () => setCaseOpen((v) => !v)
   const [phone, setPhone] = useState<PhoneView>('docked')
-  const [glyphs, setGlyphs] = useState(true)
+  const [glyphs, setGlyphs] = usePreference('glyphs', true, [true, false])
   const inspecting = phone !== 'docked'
   const flip = () => setPhone(phone === 'front' ? 'back' : 'front')
   function toggleGlyphs() {
@@ -1183,7 +1277,11 @@ export function DeskViewer() {
     window.addEventListener('keydown', onEscape)
     return () => window.removeEventListener('keydown', onEscape)
   }, [watching, inspecting, drawerOpen])
-  const [screenLayout, setScreenLayout] = useState<ScreenLayout>('desktop')
+  const [screenLayout, setScreenLayout] = usePreference<ScreenLayout>(
+    'layout',
+    'desktop',
+    ['desktop', 'editor', 'swapped'],
+  )
   const [secret, setSecret] = useState(0)
   const taps = useRef<number[]>([])
   useEffect(() => {
@@ -1197,12 +1295,25 @@ export function DeskViewer() {
       setSecret(0)
     }
   }, [watching, inspecting, drawerOpen])
+  const [thought, setThought] = useState('')
+  const [preview, setPreview] = useState(false)
+  const [flies, setFlies] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (!thought) return
+    const id = setTimeout(() => setThought(''), 8500)
+    return () => clearTimeout(id)
+  }, [thought])
   function swap() {
     if (secret) setSecret(0)
-    else setScreenLayout((v) => (v === 'swapped' ? 'editor' : 'swapped'))
+    else if (late && !thought)
+      setThought(thoughts[Math.floor(Math.random() * thoughts.length)])
+    else {
+      setThought('')
+      setScreenLayout((v) => (v === 'swapped' ? 'editor' : 'swapped'))
+    }
   }
   const sun = useSun()
-  const [manual, setManual] = useState<boolean | null>(null)
+  const [manual, setManual] = usePreference('day', null, switches)
   const [brew, setBrew] = useState(Date.now)
   const mission = useBusStage()
   const away = mission !== 'parked' && mission !== 'rescued'
@@ -1222,7 +1333,7 @@ export function DeskViewer() {
     away,
   )
   const busy = watching || inspecting || drawerOpen || !!domino.run
-  const extras = useDiscoveries(busy, brew)
+  const extras = useDiscoveries(playback.unlockWeather, busy, brew, visit)
   const { outage, focus, vision, setVision } = extras
   const usingLaptop = focus === 'zorin'
   const [covered, setCovered] = useState(false)
@@ -1240,7 +1351,7 @@ export function DeskViewer() {
     }
     const timer = window.setTimeout(() => setCovered(true), 720)
     return () => clearTimeout(timer)
-  }, [usingLaptop])
+  }, [usingLaptop, setScreenLayout])
   const markers = useRef<HTMLDivElement>(null)
   const arcade = useMemo(() => (focus === 'arcade' ? new SunsetRun() : null), [focus])
   const escaped = useEffectEvent(() => {
@@ -1275,13 +1386,24 @@ export function DeskViewer() {
     extras.close()
     playback.power()
   }
-  const [lateOverride, setLateOverride] = useState<boolean | null>(null)
-  const late = lateOverride ?? (manual === null && sun.late)
+  const [lateOverride, setLateOverride] = usePreference('late', null, switches)
+  const late = !preview && (lateOverride ?? (manual === null && sun.late))
+  const golden =
+    (preview ? 1 : manual === null && !late ? sun.golden : 0) * (extras.rain ? 0.25 : 1)
+  const monitorHint = thought
+    ? 'Swap screens'
+    : late
+      ? 'Read a midnight thought'
+      : 'Swap screens'
+  useEffect(() => {
+    if (!late || busy || focus || secret) setThought('')
+  }, [late, busy, focus, secret])
   const brightness = late
     ? 0
-    : (manual === null ? sun.light : Number(manual)) * (extras.rain ? 0.53 : 1)
+    : (preview ? 0.68 : manual === null ? sun.light : Number(manual)) *
+      (extras.rain ? 0.53 : 1)
   const day = brightness > 0.45
-  const [lampOverride, setLampOverride] = useState<boolean | null>(null)
+  const [lampOverride, setLampOverride] = usePreference('lamp', null, switches)
   const [fault, setFault] = useState<number | null>(null)
   const lastSwitch = useRef(-Infinity)
   const lamp = !outage && fault === null && (lampOverride ?? !day)
@@ -1394,6 +1516,15 @@ export function DeskViewer() {
     setView({ index })
   }
   const normal = !busy && !focus && !outage
+  const asleep = useMonitorSleep(
+    ready &&
+      normal &&
+      !playing &&
+      !extras.menu &&
+      !extras.book.open &&
+      vision === null &&
+      playback.deadline === null,
+  )
   const audible = watching ? !muted : playing
   const audioLabel = watching
     ? muted
@@ -1456,7 +1587,13 @@ export function DeskViewer() {
             watchVideo={watchVideo}
             extras={extras}
             late={late}
-            sunX={sun.x}
+            sunX={preview ? -105 : sun.x}
+            golden={golden}
+            greeting={visit.greeting}
+            fireflies={normal && !day && (flies ?? sun.summer) && !extras.rain}
+            asleep={asleep}
+            thought={thought}
+            monitorHint={monitorHint}
             drawerOpen={drawerOpen}
             flipped={flipped}
             toggleDrawer={toggleDrawer}
@@ -1501,9 +1638,23 @@ export function DeskViewer() {
             <div className="utilities">
               {normal && (
                 <Atmosphere
+                  golden={preview}
+                  toggleGolden={() => setPreview(!preview)}
+                  flies={!day && (flies ?? sun.summer) && !extras.rain}
+                  toggleFlies={() => {
+                    if (!day && (flies ?? sun.summer) && !extras.rain) {
+                      setFlies(false)
+                      return
+                    }
+                    setFlies(true)
+                    setPreview(false)
+                    setManual(false)
+                    extras.setRain(false)
+                  }}
                   extras={extras}
                   late={late}
                   toggleLate={() => {
+                    setPreview(false)
                     setLateOverride(!late)
                     resetLamp()
                   }}
@@ -1518,6 +1669,7 @@ export function DeskViewer() {
                     title={manual === !i ? 'Resume Tehran daylight' : i ? 'Night' : 'Day'}
                     aria-pressed={i === Number(!day)}
                     onClick={() => {
+                      setPreview(false)
                       setLateOverride(null)
                       setManual(manual === !i ? null : !i)
                       resetLamp()
@@ -1616,7 +1768,7 @@ export function DeskViewer() {
               Open Zorin OS
             </button>
             <button type="button" className="glass" onClick={swap}>
-              {secret ? 'Dismiss Joey’s message' : 'Swap screens'}
+              {secret ? 'Dismiss Joey’s message' : monitorHint}
             </button>
             <button type="button" className="glass" onClick={playback.pomodoro}>
               {playback.clockAction}

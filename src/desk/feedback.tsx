@@ -11,6 +11,7 @@ const peak = new T.Color('#97ffdd')
 type FeedbackProps = Pick<ReturnType<typeof workstation>, 'mic' | 'earbuds' | 'input'> &
   Pick<Playback, 'typing' | 'mouseTap'> & {
     dirty: RefObject<boolean>
+    syncKeys: boolean
     sliding: boolean
     glow: T.Texture
     taps: number
@@ -22,6 +23,7 @@ export function Feedback({
   input,
   typing,
   mouseTap,
+  syncKeys,
   sliding,
   dirty,
   mic,
@@ -41,6 +43,39 @@ export function Feedback({
     input.click(mouseTap)
     invalidate()
   }, [input, mouseTap, invalidate])
+  useLayoutEffect(() => {
+    if (!syncKeys) return
+    function key(e: KeyboardEvent) {
+      if (e.repeat) return
+      if (
+        e.type === 'keydown' &&
+        (e.defaultPrevented ||
+          e.isComposing ||
+          (e.target instanceof HTMLElement &&
+            (e.target.isContentEditable ||
+              e.target.closest(
+                'input, textarea, select, [role="textbox"], [role="dialog"]',
+              ))))
+      )
+        return
+      if (input.key(e.code, e.type === 'keydown')) invalidate()
+    }
+    function release() {
+      input.release()
+      invalidate()
+    }
+    window.addEventListener('keydown', key)
+    window.addEventListener('keyup', key)
+    window.addEventListener('blur', release)
+    document.addEventListener('visibilitychange', release)
+    return () => {
+      release()
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('keyup', key)
+      window.removeEventListener('blur', release)
+      document.removeEventListener('visibilitychange', release)
+    }
+  }, [syncKeys, input, invalidate])
   const flash = useRef(-Infinity)
   const lid = useRef({ from: 0, start: 0, duration: 0 })
   useLayoutEffect(() => {

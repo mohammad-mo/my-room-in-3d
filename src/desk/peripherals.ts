@@ -54,8 +54,35 @@ function keycaps(geometry: T.BufferGeometry) {
   return caps
 }
 
+// K380 rows in desk coordinates. The two half-height arrows share a column.
+const layout = [
+  'Escape F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 Insert Delete',
+  'Backquote Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace',
+  'Tab KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Backslash',
+  'CapsLock KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Enter',
+  'ShiftLeft KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash ShiftRight',
+  'ControlLeft Fn MetaLeft AltLeft Space AltRight ControlRight ArrowLeft ArrowUp ArrowDown ArrowRight',
+]
+
 function animateInput(keys: T.Mesh, button: T.Mesh) {
   const caps = keycaps(keys.geometry)
+  const byCode = new Map<string, (typeof caps)[number]>()
+  const center = (cap: (typeof caps)[number]) => cap.box.getCenter(new T.Vector3())
+  for (const [row, line] of layout.entries()) {
+    const rowCaps = caps.filter(
+      (cap) => Math.min(5, Math.round((center(cap).z - 16.65) / 1.78)) === row,
+    )
+    rowCaps.sort((a, b) => {
+      const x = center(a),
+        y = center(b)
+      return Math.abs(x.x - y.x) < 0.1 ? x.z - y.z : x.x - y.x
+    })
+    line.split(' ').forEach((code, i) => {
+      if (rowCaps[i]) byCode.set(code, rowCaps[i])
+    })
+  }
+  const physical = new Map<string, { start: number; end: number }>()
+  let changed = false
   const pos = keys.geometry.attributes.position
   const rest = Float32Array.from({ length: pos.count }, (_, i) => pos.getY(i))
   const shade = new T.Float32BufferAttribute(new Float32Array(pos.count * 3).fill(1), 3)
@@ -86,6 +113,20 @@ function animateInput(keys: T.Mesh, button: T.Mesh) {
   let typing = -Infinity
   let click = -Infinity
   return {
+    key(code: string, down: boolean) {
+      if (!byCode.has(code)) return false
+      const now = performance.now()
+      const current = physical.get(code)
+      if (down) physical.set(code, { start: now, end: Infinity })
+      else if (current) current.end = Math.max(current.start + 73, now)
+      else return false
+      changed = true
+      return true
+    },
+    release() {
+      physical.clear()
+      changed = true
+    },
     type(start: number, point?: T.Vector3) {
       typing = start
       strokes[0].cap = nearest(point ?? new T.Vector3(-5, 1.7, 21.8))
@@ -94,13 +135,16 @@ function animateInput(keys: T.Mesh, button: T.Mesh) {
       click = start
     },
     update(now: number, dirty: { current: boolean }, sliding: boolean) {
+      let animating = false
       if (
+        !changed &&
         typing === -Infinity &&
         click === -Infinity &&
         button.layers.isEnabled(1) === sliding
       )
         return false
-      if (typing !== -Infinity) {
+      if (typing !== -Infinity || changed) {
+        changed = false
         const age = now - typing
         for (const { vertices } of pressed) {
           for (const i of vertices) {
@@ -109,15 +153,27 @@ function animateInput(keys: T.Mesh, button: T.Mesh) {
           }
         }
         pressed.clear()
-        for (const { time, cap } of strokes) {
-          const down = press(age - time)
-          if (!down) continue
+        function depress(cap: (typeof caps)[number], down: number) {
+          if (!down) return
           pressed.add(cap)
           for (const i of cap.vertices) {
             pos.setY(i, rest[i] - 0.165 * down)
             shade.setXYZ(i, 1 + down, 1 + down * 1.1, 1 + down * 1.45)
           }
         }
+        if (typing !== -Infinity)
+          for (const { time, cap } of strokes) depress(cap, press(age - time))
+        for (const [code, { start, end }] of physical) {
+          if (now >= end + 64) {
+            physical.delete(code)
+            continue
+          }
+          const cap = byCode.get(code)
+          if (cap)
+            depress(cap, smooth(now - start, 0, 28) * (1 - smooth(now - end, 0, 64)))
+          if (now < start + 28 || end !== Infinity) animating = true
+        }
+        changed = animating
         pos.needsUpdate = shade.needsUpdate = true
         if (age > strokes[strokes.length - 1].time + 137) typing = -Infinity
       }
@@ -135,14 +191,15 @@ function animateInput(keys: T.Mesh, button: T.Mesh) {
       }
       // The shell shares the moving mouse's render pass through impact and recoil.
       const dynamicButton = sliding || click !== -Infinity
+      const active = typing !== -Infinity || physical.size > 0
       if (
-        keys.layers.isEnabled(1) !== (typing !== -Infinity) ||
+        keys.layers.isEnabled(1) !== active ||
         button.layers.isEnabled(1) !== dynamicButton
       )
         dirty.current = true
-      keys.layers.set(typing === -Infinity ? 0 : 1)
+      keys.layers.set(active ? 1 : 0)
       button.layers.set(dynamicButton ? 1 : 0)
-      return typing !== -Infinity || click !== -Infinity
+      return animating || typing !== -Infinity || click !== -Infinity
     },
   }
 }

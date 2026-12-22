@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as T from 'three'
-import { playOnce, useRoomAudio } from '../room-audio'
+import { playOnce, track, useRoomAudio } from '../room-audio'
 import { coaster, coffeeHeight } from './coffee'
+import { read, save } from './memory'
 import { busPosition } from './miniatures'
 import { doubleClickGap } from './peripherals'
+import { download, media, source } from './preload'
 import { speakerX } from './shelf'
 import {
   bassMeter,
@@ -28,19 +30,10 @@ const cues = {
 } as const
 type Cue = keyof typeof cues
 
-// Fetch alongside the desk, but leave the AudioContext locked until a gesture.
-let recording: Promise<ArrayBuffer | null> | undefined
-function loadRecording() {
-  recording ??= fetch('/sound/objects.wav')
-    .then((response) => (response.ok ? response.arrayBuffer() : null))
-    .catch(() => null)
-  return recording
-}
-
 // Created on the first user gesture. Mix once, then send the left and right
 // channels to separate emitters. Explicit stereo also upmixes mono clips.
 function soundStage(
-  media: HTMLMediaElement[],
+  channels: HTMLMediaElement[],
   voice: HTMLAudioElement,
   keyboard: HTMLAudioElement,
   mouse: HTMLAudioElement,
@@ -50,7 +43,7 @@ function soundStage(
   const mix = ctx.createGain()
   mix.channelCount = 2
   mix.channelCountMode = 'explicit'
-  const sources = media.map((element) => ctx.createMediaElementSource(element))
+  const sources = channels.map((element) => ctx.createMediaElementSource(element))
   for (const source of sources) source.connect(mix)
   const split = ctx.createChannelSplitter(2)
   mix.connect(split)
@@ -122,9 +115,19 @@ function soundStage(
   bus.setRefDistance(165).setRolloffFactor(0.35).setNodeSource(horn)
   bus.updateMatrixWorld(true)
   const emitters = [...speakers, buzzer, mug, keys, bus, click, drive]
-  const clips = loadRecording()
-    .then((data) => data && ctx.decodeAudioData(data.slice(0)))
-    .catch(() => null)
+  let clips: Promise<AudioBuffer | null> | undefined
+  function loadClips() {
+    clips ??= download(media.objects)
+      .then((url) => fetch(url))
+      .then((response) => response.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data))
+      .catch(() => {
+        clips = undefined
+        return null
+      })
+    return clips
+  }
+  void loadClips()
   let disposed = false
   const effects = new Map<Cue, T.PositionalAudio>()
   for (const name of Object.keys(cues) as Cue[]) {
@@ -145,7 +148,7 @@ function soundStage(
   }
   async function cue(name: Cue, volume = 1) {
     const sound = effects.get(name)
-    const buffer = await clips
+    const buffer = await loadClips()
     if (!sound || sound.isPlaying || !buffer || disposed || document.hidden) return
     if (name === 'drawerOpen' || name === 'drawerClose') {
       const reverse = effects.get(name === 'drawerOpen' ? 'drawerClose' : 'drawerOpen')
@@ -168,6 +171,7 @@ function soundStage(
   }
   return {
     listener,
+    mix,
     emitters,
     meters,
     bus,
@@ -217,16 +221,9 @@ type Phase = 'inserting' | 'off' | 'starting' | 'playing' | 'paused' | 'error'
 
 export function usePlayback() {
   const music = useRoomAudio()
-  useEffect(() => {
-    void loadRecording()
-  }, [])
   const [typing, setTyping] = useState<{ point?: T.Vector3; start: number } | null>(null)
   const [mouseTap, setMouseTap] = useState(-Infinity)
-  const [mouse] = useState(() => {
-    const sound = new Audio('/sound/mouse.wav')
-    sound.volume = 0.42
-    return sound
-  })
+  const [mouse] = useState(() => track(media.mouse, 0.42))
   const inserting = useRef(false)
   const [seated, setSeated] = useState(false)
   const { voice } = music
@@ -237,9 +234,23 @@ export function usePlayback() {
     element.volume = 0.8
     return element
   })
+  const [volume, setVolume] = useState(() =>
+    read('volume', 76, (v) => typeof v === 'number' && v >= 0 && v <= 100),
+  )
   const [muted, setMuted] = useState(false)
   const [phase, setPhase] = useState<Phase>('off')
   const [stage, setStage] = useState<ReturnType<typeof soundStage>>()
+  useEffect(() => {
+    // Preserve the previous loudness at the initial dial position.
+    if (stage)
+      stage.mix.gain.setTargetAtTime(
+        volume / 76,
+        stage.listener.context.currentTime,
+        0.018,
+      )
+    const timer = setTimeout(() => save('volume', volume), 200)
+    return () => clearTimeout(timer)
+  }, [stage, volume])
   // Rapid taps can share a render. Bind each media element only once.
   const audio = useRef<ReturnType<typeof soundStage> | null>(null)
   function enableAudio(beepDelay?: number) {
@@ -364,7 +375,8 @@ export function usePlayback() {
     setMuted(false)
     // Unlock the decoder during the click, even for the longer case animation.
     // Park it on frame zero only once the browser reports real playback.
-    if (!video.src || video.error) video.src = '/video/arthur-morgan.mp4'
+    const url = source(media.video)
+    if (video.getAttribute('src') !== url || video.error) video.src = url
     else video.currentTime = 0
     play()
   }
@@ -405,6 +417,11 @@ export function usePlayback() {
     music.playKeyboard()
   }
   return {
+    unlockWeather: () => {
+      enableAudio()
+    },
+    volume,
+    setVolume,
     video,
     stage,
     phase,
@@ -432,7 +449,7 @@ export function usePlayback() {
     deadline,
     ambient: music.ambient,
     playing: music.isPlaying,
-    notes: music.isPlaying,
+    notes: music.isPlaying && volume > 0,
   }
 }
 

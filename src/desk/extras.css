@@ -301,3 +301,111 @@
   white-space: nowrap;
   padding-inline: 16px;
 }
+
+.phone-welcome {
+  color: #20192f;
+  background: #e6ddfffa;
+  border-radius: 22px;
+  padding: 14px 18px;
+  font-size: 21px;
+  text-align: center;
+}
+
+.flight {
+  display: grid;
+  place-items: center;
+  height: 82px;
+  width: 100%;
+  perspective: 440px;
+  > * {
+    grid-area: 1 / 1;
+  }
+  .delivered-icon {
+    width: 40px;
+    height: 40px;
+    color: var(--primary);
+  }
+}
+.fold {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flight .delivered-icon {
+    animation: delivered 0.35s 1.24s both;
+  }
+  .fold {
+    display: block;
+    position: relative;
+    width: 104px;
+    height: 68px;
+    transform-style: preserve-3d;
+    animation: fly-note 1.6s ease-in-out both;
+    i {
+      position: absolute;
+      inset: 0;
+      background: currentColor;
+      animation: fold-note 0.65s 0.14s cubic-bezier(0.5, 0, 0.25, 1) both;
+      clip-path: polygon(0 0, 100% 0, 100% 25%, 0 25%);
+      --wing: polygon(0 0, 100% 50%, 100% 50%, 18% 44%);
+    }
+    i:nth-child(2) {
+      clip-path: polygon(0 25%, 100% 25%, 100% 50%, 0 50%);
+      --wing: polygon(18% 44%, 100% 50%, 100% 50%, 21% 84%);
+      filter: brightness(0.65);
+    }
+    i:nth-child(3) {
+      clip-path: polygon(0 50%, 100% 50%, 100% 75%, 0 75%);
+      --wing: polygon(21% 84%, 100% 50%, 100% 50%, 32% 61%);
+      filter: brightness(0.8);
+    }
+    i:last-child {
+      clip-path: polygon(0 75%, 100% 75%, 100% 100%, 0 100%);
+      --wing: polygon(32% 61%, 100% 50%, 100% 50%, 5% 98%);
+      filter: brightness(0.93);
+    }
+  }
+}
+@keyframes fold-note {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    clip-path: var(--wing);
+  }
+}
+@keyframes fly-note {
+  0% {
+    transform: rotate(-3deg);
+  }
+  48% {
+    transform: rotate(-12deg) rotateX(18deg);
+  }
+  65% {
+    transform: translate(-28px, 6px) rotate(5deg) rotateX(30deg);
+  }
+  100% {
+    transform: translate(225px, -64px) rotate(-32deg) scale(0.22);
+    opacity: 0;
+  }
+}
+@keyframes delivered {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+}
+
+.speaker-level {
+  display: block;
+  transform: translateY(-46px);
+  padding: 7px 13px;
+  border-radius: 20px;
+  background: #161225eb;
+  border: 1px solid #d5c6ff55;
+  color: #f4efff;
+  font:
+    600 14px "DM Sans Variable",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}

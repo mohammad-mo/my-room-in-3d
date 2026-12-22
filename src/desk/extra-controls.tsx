@@ -1,6 +1,7 @@
 import {
   Box,
   Check,
+  CloudLightning,
   CloudRain,
   Coffee,
   Glasses,
@@ -10,6 +11,8 @@ import {
   MoonStar,
   NotebookPen,
   PowerOff,
+  Sparkles,
+  Sunset,
   Usb,
   X,
 } from 'lucide-react'
@@ -19,9 +22,17 @@ import { type Discoveries, files } from './discoveries'
 export function Atmosphere({
   extras: e,
   late,
+  golden,
+  toggleGolden,
+  flies,
+  toggleFlies,
   toggleLate,
 }: {
   extras: Discoveries
+  golden: boolean
+  toggleGolden: () => void
+  flies: boolean
+  toggleFlies: () => void
   late: boolean
   toggleLate: () => void
 }) {
@@ -59,9 +70,18 @@ export function Atmosphere({
             <CloudRain />
             Rainy evening{e.rain && <Check />}
           </button>
+          <button type="button" aria-pressed={e.storm} onClick={e.toggleStorm}>
+            <CloudLightning /> Thunderstorms{e.storm && <Check />}
+          </button>
           <button type="button" aria-pressed={late} onClick={toggleLate}>
             <MoonStar />
             Late night{late && <Check />}
+          </button>
+          <button type="button" aria-pressed={golden} onClick={toggleGolden}>
+            <Sunset /> Golden hour{golden && <Check />}
+          </button>
+          <button type="button" aria-pressed={flies} onClick={toggleFlies}>
+            <Sparkles /> Fireflies{flies && <Check />}
           </button>
           <button type="button" onClick={() => e.setOutage(true)}>
             <PowerOff />

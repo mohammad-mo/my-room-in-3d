@@ -3,7 +3,7 @@ import * as T from 'three'
 
 // Approximate solar elevation for Tehran. Using UTC means the visitor's
 // local timezone doesn't affect sunrise and sunset in the room.
-export function sunlight(date: Date) {
+function elevationAt(date: Date) {
   const n = (date.getTime() - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86400000
   const rad = Math.PI / 180
   const b = (2 * Math.PI * (n - 80)) / 365.25
@@ -18,7 +18,10 @@ export function sunlight(date: Date) {
       Math.sin(latitude) * Math.sin(declination) +
         Math.cos(latitude) * Math.cos(declination) * Math.cos(angle),
     ) / rad
-  return T.MathUtils.smoothstep(elevation, -5, 9)
+  return elevation
+}
+export function sunlight(date: Date) {
+  return T.MathUtils.smoothstep(elevationAt(date), -5, 9)
 }
 const localTime = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Tehran',
@@ -30,7 +33,14 @@ function sky() {
   const date = new Date()
   const [hours, minutes] = localTime.format(date).split(':').map(Number)
   const hour = hours + minutes / 60
+  const elevation = elevationAt(date)
   return {
+    summer: date.getUTCMonth() >= 5 && date.getUTCMonth() <= 7,
+    golden:
+      hour > 12
+        ? T.MathUtils.smoothstep(elevation, -4, 2) *
+          (1 - T.MathUtils.smoothstep(elevation, 2, 12))
+        : 0,
     light: sunlight(date),
     late: hour < 5,
     x: 105 * Math.sin(((12 - hour) * Math.PI) / 12),

@@ -1,17 +1,27 @@
 import { useEffect, useState } from 'react'
+import { media, source } from './desk/preload'
 
-function track(src: string, volume: number, loop = false) {
+export function track(src: string, volume: number, loop = false) {
   const audio = new Audio()
   audio.preload = 'none'
-  audio.src = src
+  audio.dataset.path = src
   audio.volume = volume
   audio.loop = loop
   return audio
 }
 
+function prepare(clip: HTMLAudioElement) {
+  const path = clip.dataset.path
+  if (!path) return
+  const url = source(path)
+  if (!clip.src || clip.error || (!clip.currentTime && clip.getAttribute('src') !== url))
+    clip.src = url
+}
+
 export function playOnce(clip: HTMLAudioElement) {
   // paused is already false while the first play() is buffering.
   if (!clip.paused && !clip.ended) return
+  prepare(clip)
   if (clip.currentTime) clip.currentTime = 0
   void clip.play().catch(() => {})
 }
@@ -19,11 +29,9 @@ export function playOnce(clip: HTMLAudioElement) {
 // Keep separate elements per mounted scene. An HTML audio element can
 // only be bound to a Web Audio source once, even after disconnecting it.
 export function useRoomAudio() {
-  const [ambient] = useState(() =>
-    track('/sound/Harris%20Heller%20-%20Ambient%20Gold.mp3', 0.45, true),
-  )
-  const [keyboard] = useState(() => track('/sound/typing.wav', 0.7))
-  const [voice] = useState(() => track('/sound/joey.mp3', 1))
+  const [ambient] = useState(() => track(media.ambient, 0.45, true))
+  const [keyboard] = useState(() => track(media.keyboard, 0.7))
+  const [voice] = useState(() => track(media.voice, 1))
   const [isPlaying, setPlaying] = useState(false)
   useEffect(() => {
     function sync() {
@@ -38,8 +46,9 @@ export function useRoomAudio() {
   }, [ambient, keyboard, voice])
 
   function toggleAmbient() {
-    if (ambient.paused) void ambient.play().catch(() => setPlaying(false))
-    else ambient.pause()
+    if (!ambient.paused) return ambient.pause()
+    prepare(ambient)
+    void ambient.play().catch(() => setPlaying(false))
   }
   return {
     ambient,

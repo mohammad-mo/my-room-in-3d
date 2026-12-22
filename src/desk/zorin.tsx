@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Discoveries } from './discoveries'
+import { usePreference } from './memory'
 import type { Playback } from './playback'
 import { landscape } from './textures'
 import {
@@ -207,7 +208,7 @@ export default function Zorin({
   const [query, setQuery] = useState('')
   const search = useRef<HTMLInputElement>(null)
   const desktop = useRef<HTMLElement>(null)
-  const [sunset, setSunset] = useState(false)
+  const [sunset, setSunset] = usePreference('sunset', false, [true, false])
   const [preview, setPreview] = useState(sunset)
   const [art] = useState(() => {
     const { texture } = landscape()
@@ -283,7 +284,7 @@ export default function Zorin({
       case 'terminal':
         return (
           <Terminal
-            {...{ open, text, trashed, toggleLamp, playback }}
+            {...{ extras, open, text, trashed, toggleLamp, playback }}
             close={() => close('terminal')}
           />
         )

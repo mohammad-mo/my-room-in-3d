@@ -231,7 +231,17 @@ export function workstation(
   const { lens, attachLid } = smallObjects(m)
   const reflect = reflectDisplay(wood, lens, monitors.screen)
   const ripple = coffeeMug(m, atlas)
+  // Keep the dial in cabinet coordinates while the case is batched.
+  const knob = m.root.getObjectByName('volume')
+  if (!knob) throw Error('Missing speaker knob')
+  const mount = new T.Group()
+  mount.attach(knob)
+  mount.position.copy(knob.position)
+  mount.quaternion.copy(knob.quaternion)
+  knob.position.set(0, 0, 0)
+  knob.quaternion.identity()
   m.batch()
+  m.root.add(mount)
   const cones = monitors.drivers.map((prepare) => prepare())
   // Only test selectable surfaces on pointer moves. Use forgiving targets
   // for the steam and the PS5, including the gaps in the vents and buttons.
@@ -256,6 +266,8 @@ export function workstation(
     else if (part instanceof T.Mesh) part.geometry.computeBoundingBox()
   }
   const hit = new T.MeshBasicMaterial({ visible: false })
+  m.cylinder(knob, hit, 0, 0, 0.52, 2.4, 1.42).rotation.x = Math.PI / 2
+  for (const part of knob.children) part.name = 'volume'
   const input = prepareInput(hit)
   // The animated screen lives on layer 1. Share its UVs for picking on layer 0.
   const panel = m.root.children.find(
@@ -397,6 +409,7 @@ export function workstation(
   m.root.add(light.sprite)
   return {
     m,
+    knob,
     input,
     frames,
     glasses,

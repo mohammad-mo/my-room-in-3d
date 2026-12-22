@@ -346,10 +346,11 @@ function speaker(m: Model, x: number, side: number) {
     m.plane(s, print('logitech', '#d3d2d3', 600, true), 0, 3.45, 0.265, 4.37, 1.03)
   } else {
     const knob = group(s, 0, 3.38, 0.26)
+    knob.name = 'volume'
     m.cylinder(knob, rubber, 0, 0, 0.51, 1.53, 1.1).rotation.x = Math.PI / 2
     m.cylinder(knob, baffle, 0, 0, 1.11, 1.41, 0.13, 1.51).rotation.x = Math.PI / 2
     m.ring(knob, satin, 0, 0, 1.17, 1.41, 0.038)
-    m.ball(knob, black, 0, 1.15, 1.18, 0.084)
+    m.box(knob, lit('#ede6cd'), 0, 1.04, 1.19, 0.15, 0.54, 0.055, 0.025)
     for (const sign of [-1, 1]) {
       const x = sign * 2.7
       m.ring(s, satin, x, 3.58, 0.27, 0.325, 0.075)

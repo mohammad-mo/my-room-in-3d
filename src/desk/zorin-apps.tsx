@@ -16,6 +16,8 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import type { Discoveries } from './discoveries'
+import { read, save } from './memory'
 import type { Playback } from './playback'
 
 export type AppId = 'files' | 'terminal' | 'editor' | 'pictures' | 'music' | 'settings'
@@ -133,6 +135,7 @@ export function Files({ folder, browse, open, edit, trashed, trash }: FilesProps
 }
 
 export function Terminal({
+  extras,
   open,
   text,
   trashed,
@@ -145,11 +148,18 @@ export function Terminal({
   trashed: boolean
   playback: Playback
   toggleLamp: () => void
+  extras: Discoveries
   close: () => void
 }) {
   const [lines, setLines] = useState<string[]>([])
-  const [commands, setCommands] = useState<string[]>([])
-  const [cursor, setCursor] = useState(0)
+  const [commands, setCommands] = useState(() =>
+    read<string[]>(
+      'history',
+      [],
+      (v) => Array.isArray(v) && v.length <= 60 && v.every((x) => typeof x === 'string'),
+    ),
+  )
+  const [cursor, setCursor] = useState(commands.length)
   const [input, setInput] = useState('')
   const [docs, setDocs] = useState(false)
   const prompt = `mohammad@pavilion:~${docs ? '/docs' : ''}$`
@@ -158,7 +168,32 @@ export function Terminal({
     const [cmd, arg = ''] = command.split(/\s+/)
     switch (cmd) {
       case 'help':
-        return 'ls  cd  pwd  cat  whoami  date  neofetch  clear  exit\nopen files | editor | pictures | music | settings\nlamp     Switch the desk lamp\nmusic    Play or pause Ambient Gold'
+        return 'ls  cd  pwd  cat  whoami  date  neofetch  clear  exit\nopen files | editor | pictures | music | settings\nlamp     Switch the desk lamp\nmusic    Play or pause Ambient Gold\nprojects  coffee  history  history -c\nHint: try ls -a'
+      case 'projects':
+        return 'My Room in 3D    You are here.\nSunset Run       Pick up the controller.\nMore code        github.com/mohammad-mo'
+      case 'coffee':
+        if (arg === 'left' || arg === 'right') {
+          extras.setMug(arg)
+          return `Handle turned to the ${arg}. I’ll remember.`
+        }
+        playback.greet()
+        return '☕  How you doin’? Try coffee left or coffee right.'
+      case 'history':
+        if (arg === '-c') {
+          setCommands([])
+          setCursor(0)
+          save('history', [])
+          return 'History cleared.'
+        }
+        return (
+          commands.map((line, i) => `${String(i + 1).padStart(3)}  ${line}`).join('\n') ||
+          'No previous commands.'
+        )
+      case 'sudo':
+        if (arg !== 'hire-me') return 'Permission denied. Try cat .secret'
+        extras.close()
+        extras.book.setOpen(true)
+        return 'Opening a private note to Mohammad…'
       case 'whoami':
         return 'mohammad'
       case 'pwd':
@@ -166,6 +201,8 @@ export function Terminal({
       case 'date':
         return `${new Date().toLocaleString('en-GB', { timeZone: 'Asia/Tehran' })} Tehran`
       case 'ls':
+        if (arg === '-a')
+          return `docs  Pictures  Music  .secret${extras.visit.count > 1 ? '  .postcard' : ''}`
         return docs || arg === 'docs' || arg === 'docs/'
           ? `README.txt${trashed ? '' : '  TXT.txt'}`
           : 'docs  Pictures  Music'
@@ -176,6 +213,14 @@ export function Terminal({
         return ''
       case 'cat': {
         const path = arg.replace(/^docs\//, '')
+        if (path === '.postcard' && extras.visit.count > 1) {
+          const art =
+            extras.visit.count > 2
+              ? '  .   *     ☾   .   *\n    /\\    /\\    /\\\n___/  \\__/  \\__/  \\___'
+              : '   (  )\n    ) (\n  [____]D\n   ‾‾‾‾'
+          return `${art}\nVisit #${extras.visit.count} · Tehran\n${extras.visit.count > 2 ? 'A little night sky for the road.' : 'Saved you a cup. Come back for the next postcard.'}`
+        }
+        if (path === '.secret') return 'You found the back door. Try sudo hire-me.'
         if (path === 'README.txt') return welcome
         if (path === 'TXT.txt' && !trashed) return text
         return 'Try cat docs/README.txt'
@@ -212,6 +257,7 @@ export function Terminal({
         const command = input.trim()
         if (!command) return
         const history = [...commands, command].slice(-60)
+        save('history', history)
         setCommands(history)
         setCursor(history.length)
         setInput('')
@@ -223,13 +269,15 @@ export function Terminal({
       <p>
         Zorin OS · Desk terminal
         <br />
-        Type <b>help</b> for commands.
+        Type <b>help</b> for commands. History is saved here. Use <b>history -c</b> to
+        clear it.
       </p>
       {lines.length > 0 && <pre>{lines.join('\n')}</pre>}
       <label>
         <b>{prompt}</b>
         <input
           ref={bottom}
+          maxLength={240}
           aria-label="Terminal command"
           spellCheck={false}
           autoCapitalize="off"
@@ -305,6 +353,17 @@ export function MusicPlayer({ playback, art }: { playback: Playback; art: string
           </button>
           <time>{length ? stamp(length) : '–:––'}</time>
         </div>
+        <label>
+          Volume · {playback.volume}%
+          <input
+            type="range"
+            min="0"
+            max="100"
+            aria-label="Speaker volume"
+            value={playback.volume}
+            onChange={(e) => playback.setVolume(e.currentTarget.valueAsNumber)}
+          />
+        </label>
       </section>
     </div>
   )

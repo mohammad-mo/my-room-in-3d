@@ -54,6 +54,7 @@ async function deliver(note: Note): Promise<Delivery> {
 const emptyDraft = { text: '', name: '', color: 0 }
 
 function useNote() {
+  const [sentColor, setSentColor] = useState(0)
   const [draft, setDraft] = useState(emptyDraft)
   const [status, setStatus] = useState<Delivery | 'idle' | 'sending' | 'waiting'>('idle')
   const attempt = useRef<Note | null>(null)
@@ -84,10 +85,11 @@ function useNote() {
     setStatus(outcome)
     if (outcome === 'sent') {
       attempt.current = null
+      setSentColor(color)
       setDraft(emptyDraft)
     }
   }
-  return { ...draft, status, sending, failed, edit, send }
+  return { ...draft, sentColor, status, sending, failed, edit, send }
 }
 
 function NoteEditor({
@@ -101,7 +103,19 @@ function NoteEditor({
   if (status === 'sent')
     return (
       <div className="sent-note" role="status">
-        <MailCheck aria-hidden="true" />
+        <div
+          className="flight"
+          aria-hidden="true"
+          style={{ color: papers[note.sentColor] }}
+        >
+          <div className="fold">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
+          <MailCheck className="delivered-icon" />
+        </div>
         <p>Thanks! Your note is on its way.</p>
         <Button size="lg" type="button" onClick={close}>
           Done

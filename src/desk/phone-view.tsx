@@ -22,7 +22,7 @@ const time = new Intl.DateTimeFormat('en-GB', {
   minute: '2-digit',
 })
 
-function PhoneScreen() {
+function PhoneScreen({ greeting }: { greeting: string }) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
     const id = window.setTimeout(
@@ -35,6 +35,7 @@ function PhoneScreen() {
     <nav className="phone-screen" aria-label="Social profiles">
       <time>{time.format(now)}</time>
       <div>
+        {greeting && <span className="phone-welcome">{greeting}</span>}
         <a href="https://github.com/mohammad-mo" target="_blank" rel="noreferrer">
           <CodeXml />
           GitHub
@@ -63,6 +64,7 @@ type Pose = { position: T.Vector3; quaternion: T.Quaternion }
 
 export function Phone({
   dock,
+  greeting,
   view,
   glyphs,
   outage,
@@ -71,6 +73,7 @@ export function Phone({
   dirty,
   onTap,
 }: {
+  greeting: string
   dock: Pose
   view: PhoneView
   outage: boolean
@@ -252,7 +255,7 @@ export function Phone({
               pointerEvents="none"
               zIndexRange={[1, 1]}
             >
-              <PhoneScreen />
+              <PhoneScreen greeting={greeting} />
             </Html>
           )}
         </primitive>

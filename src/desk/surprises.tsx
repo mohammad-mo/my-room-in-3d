@@ -310,3 +310,40 @@ export function joeyCard() {
     )
   })
 }
+
+export const thoughts = [
+  'Tomorrow, I’ll name that variable.',
+  'Some ideas need a quiet room.',
+  'The best part of a bug is the “oh.”',
+  'There’s still a little daylight in the screen.',
+  'Maybe the next commit can wait.',
+  'A tiny bus can take the long way home.',
+]
+export function thoughtCard(text: string) {
+  return paint(960, 405, (c) => {
+    const dusk = c.createLinearGradient(0, 0, 960, 405)
+    dusk.addColorStop(0, '#100e28')
+    dusk.addColorStop(1, '#482963')
+    c.fillStyle = dusk
+    c.fillRect(0, 0, 960, 405)
+    for (let i = 1; i < 95; i++) {
+      c.fillStyle = i % 4 ? '#beb2ff77' : '#ffeba9'
+      c.fillRect((i * 347) % 960, (i * i * 31) % 405, 2, 2)
+    }
+    c.fillStyle = '#ffdea2'
+    c.beginPath()
+    c.arc(480, 88, 27, 0, Math.PI * 2)
+    c.fill()
+    c.fillStyle = '#271839'
+    c.beginPath()
+    c.arc(491, 79, 25, 0, Math.PI * 2)
+    c.fill()
+    c.textAlign = 'center'
+    c.fillStyle = '#fff5ea'
+    c.font = '600 62px Caveat, cursive'
+    c.fillText(text, 480, 222, 860)
+    c.font = '500 23px sans-serif'
+    c.fillStyle = '#cebcfc'
+    c.fillText('M I D N I G H T    /    T E H R A N', 480, 318)
+  })
+}

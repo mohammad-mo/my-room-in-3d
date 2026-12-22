@@ -1,6 +1,8 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import { coaster } from './coffee'
+import { usePreference } from './memory'
+import { media, source } from './preload'
 import '@fontsource/caveat/latin-600.css'
 import { useMicrophone } from './microphone'
 import { effects } from './render'
@@ -79,7 +81,13 @@ function directory(file: number) {
   })
 }
 
-export function useDiscoveries(busy: boolean, brew: number) {
+export function useDiscoveries(
+  unlockWeather: () => void,
+  busy: boolean,
+  brew: number,
+  visit: { days: number; count: number },
+) {
+  const [mug, setMug] = usePreference('mug', 'right', ['left', 'right'] as const)
   const [open, setOpen] = useState(false)
   const book = { open, setOpen }
   const [focus, setFocus] = useState<Focus>(null)
@@ -87,7 +95,16 @@ export function useDiscoveries(busy: boolean, brew: number) {
   const [vision, setVision] = useState<number | null>(null)
   const wearing = vision !== null
   const [outage, setOutage] = useState(false)
-  const [rain, setRain] = useState(false)
+  const [rain, changeRain] = useState(false)
+  const [thunder, setThunder] = useState(true)
+  function setRain(on: boolean) {
+    if (on) unlockWeather()
+    changeRain(on)
+  }
+  function toggleStorm() {
+    if (!rain) setRain(true)
+    setThunder(!rain || !thunder)
+  }
   const [finished, setFinished] = useState<number | null>(null)
   const [joke, setJoke] = useState(() => Math.floor(Math.random() * jokes.length))
   useEffect(() => {
@@ -147,9 +164,9 @@ export function useDiscoveries(busy: boolean, brew: number) {
       if (!rain || busy || outage || document.hidden || mic.state === 'live')
         windowAudio.pause()
       else {
-        if (!windowAudio.src) windowAudio.src = '/sound/window.mp3'
+        if (!windowAudio.src || windowAudio.error) windowAudio.src = source(media.rain)
         void windowAudio.play().catch(() => {
-          if (!windowAudio.paused) setRain(false)
+          if (!windowAudio.paused) changeRain(false)
         })
       }
     }
@@ -184,6 +201,9 @@ export function useDiscoveries(busy: boolean, brew: number) {
     setFocus('fortune')
   }
   return {
+    visit,
+    mug,
+    setMug,
     book,
     focus,
     menu,
@@ -193,6 +213,8 @@ export function useDiscoveries(busy: boolean, brew: number) {
     setVision,
     outage,
     setOutage,
+    storm: rain && thunder,
+    toggleStorm,
     rain,
     setRain,
     empty,
@@ -280,6 +302,7 @@ export function Paper({ extras }: { extras: Discoveries }) {
   useEffect(() => {
     void document.fonts.load('600 52px Caveat').then(() => setLoaded(true))
   }, [])
+  const days = extras.visit.days
   const paper = useMemo(
     () =>
       loaded
@@ -293,11 +316,17 @@ export function Paper({ extras }: { extras: Discoveries }) {
             c.translate(256, 248)
             c.rotate(-0.048)
             c.font = '600 100px Caveat, cursive'
-            c.fillText('Leave a', 0, -20)
-            c.fillText('note ♡', 0, 85)
+            if (days > 1) {
+              c.font = '600 74px Caveat, cursive'
+              c.fillText(`It's been ${days} days!`, 0, -60, 466)
+              c.fillText('Leave a note ♡', 0, 64, 460)
+            } else {
+              c.fillText('Leave a', 0, -20)
+              c.fillText('note ♡', 0, 85)
+            }
           })
         : null,
-    [loaded],
+    [loaded, days],
   )
   const joke = extras.joke
   const fortune = useMemo(
