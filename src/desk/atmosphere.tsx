@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as T from 'three'
+import { overlayDepth } from './model'
 import { effects } from './render'
 import { paint, randomSequence } from './textures'
 
@@ -153,6 +154,7 @@ export function Air({
       >
         <planeGeometry args={[106, 132]} />
         <meshBasicMaterial
+          {...overlayDepth}
           transparent
           opacity={0.79}
           depthWrite={false}
@@ -160,7 +162,10 @@ export function Air({
           blending={T.AdditiveBlending}
         />
       </mesh>
+      {/* Cached frames already include the contact shadows. Blend the rain
+          after them during camera motion as well. */}
       <mesh
+        renderOrder={1}
         layers={effects}
         visible={rain}
         position={[-40, 0.052, -0.5]}
@@ -169,6 +174,7 @@ export function Air({
       >
         <planeGeometry args={[116, 92]} />
         <meshBasicMaterial
+          {...overlayDepth}
           transparent
           opacity={0.68}
           depthWrite={false}

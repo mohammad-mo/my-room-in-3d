@@ -7,6 +7,14 @@ export type XYZ = [number, number, number]
 type Finish = T.Material | string
 const up = new T.Vector3(0, 1, 0)
 
+// The idle cache restores one depth per pixel. Give live planes a pixel of
+// slope bias so every MSAA sample clears its backing, even at grazing angles.
+export const overlayDepth = {
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
+}
+
 export function solid(
   color: string,
   roughness = 0.48,

@@ -4,7 +4,7 @@ import { coaster, coffeeHeight, coffeeMug } from './coffee'
 import { gameCase } from './disc'
 import { secretDrawer } from './drawer'
 import { busPosition, busYaw, miniatures } from './miniatures'
-import { black, group, lit, Model, shell, solid, white } from './model'
+import { black, group, lit, Model, overlayDepth, shell, solid, white } from './model'
 import { plate, print, rounded, sheet } from './parts'
 import { pavilion } from './pavilion'
 import { keyboard } from './peripherals'
@@ -161,6 +161,8 @@ function displays(m: Model) {
   const wallpaper = landscape()
   const screen = lit('#fff', wallpaper.texture)
   const code = lit('#fff', editor())
+  screen.setValues(overlayDepth)
+  code.setValues(overlayDepth)
   const drivers = display(m, screen)
   const laptop = group(m.root, 54, 0, 5, -0.51)
   laptop.name = 'laptop'
@@ -284,6 +286,7 @@ export function workstation(
     }),
   )
   spill.transparent = true
+  spill.setValues(overlayDepth)
   spill.blending = T.AdditiveBlending
   spill.depthWrite = false
   spill.opacity = 0
