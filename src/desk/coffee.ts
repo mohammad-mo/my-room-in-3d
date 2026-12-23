@@ -162,13 +162,21 @@ function handle() {
   return loop
 }
 
-export function coffeeMug(m: Model, atlas?: T.Texture) {
+export function coffeeMug(m: Model, atlas?: T.Texture, glaze?: T.Texture) {
   const cup = group(m.root, ...coaster, 0.012)
   cup.name = 'coffee'
   const ceramic = solid('#dfdce0', 0.18, 0, atlas && joeyPrint(atlas))
+  const handleFinish = solid('#dfdce0', 0.18, 0)
+  if (glaze) {
+    for (const finish of [ceramic, handleFinish]) {
+      finish.bumpMap = finish.roughnessMap = glaze
+      finish.bumpScale = 0.017
+      finish.roughness = 0.215
+    }
+  }
   ceramic.vertexColors = true
   m.mesh(cup, porcelain(), ceramic, 0, 0, 0)
-  m.mesh(cup, handle(), solid('#dfdce0', 0.18, 0), 0, 0, 0)
+  m.mesh(cup, handle(), handleFinish, 0, 0, 0)
 
   const coffee = solid('#fff', 0.115, 0, espresso())
   const liquid = turned([

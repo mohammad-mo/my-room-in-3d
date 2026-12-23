@@ -39,16 +39,19 @@ function thunder(listener: T.AudioListener, distance: number) {
 }
 
 export function Storm({
+  lightning,
   stage,
   dirty,
   layers,
 }: {
+  lightning: RefObject<number>
   stage: Playback['stage']
   dirty: RefObject<boolean>
   layers: T.Layers
 }) {
   const light = useRef<T.DirectionalLight>(null)
   const start = useRef(-Infinity)
+  const proximity = useRef(0)
   const invalidate = useThree((s) => s.invalidate)
   useEffect(() => {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)')
@@ -58,6 +61,7 @@ export function Storm({
     function strike() {
       const distance = 1.6 + Math.random() * 2.9
       if (!reduce.matches) {
+        proximity.current = 1 - (distance - 1.6) / 2.9
         start.current = performance.now()
         invalidate()
       }
@@ -73,6 +77,7 @@ export function Storm({
       stop?.()
       stop = undefined
       start.current = -Infinity
+      lightning.current = 0
       if (light.current) light.current.intensity = 0
       dirty.current = true
       invalidate()
@@ -89,13 +94,14 @@ export function Storm({
       document.removeEventListener('visibilitychange', schedule)
       reduce.removeEventListener('change', schedule)
     }
-  }, [stage, dirty, invalidate])
+  }, [stage, dirty, invalidate, lightning])
   useFrame(() => {
     if (!light.current || start.current === -Infinity) return
     const age = performance.now() - start.current
     const glow =
       T.MathUtils.smoothstep(age, 0, 110) * (1 - T.MathUtils.smootherstep(age, 110, 850))
-    light.current.intensity = glow * 1.65
+    lightning.current = glow * (0.5 + 0.5 * proximity.current)
+    light.current.intensity = 2.3 * lightning.current
     dirty.current = true
     if (age >= 850) start.current = -Infinity
     else invalidate()

@@ -13,6 +13,7 @@ type FeedbackProps = Pick<ReturnType<typeof workstation>, 'mic' | 'earbuds' | 'i
     dirty: RefObject<boolean>
     syncKeys: boolean
     sliding: boolean
+    movingMouse: RefObject<boolean>
     glow: T.Texture
     taps: number
     open: boolean
@@ -25,6 +26,7 @@ export function Feedback({
   mouseTap,
   syncKeys,
   sliding,
+  movingMouse,
   dirty,
   mic,
   earbuds,
@@ -33,6 +35,7 @@ export function Feedback({
   open,
   reduce,
 }: FeedbackProps) {
+  const light = useRef<T.Sprite>(null)
   const halo = useRef<T.SpriteMaterial>(null)
   const invalidate = useThree((s) => s.invalidate)
   useLayoutEffect(() => {
@@ -76,13 +79,15 @@ export function Feedback({
       document.removeEventListener('visibilitychange', release)
     }
   }, [syncKeys, input, invalidate])
+  const spring = useRef({ speed: 0, angle: 0 })
   const flash = useRef(-Infinity)
   const lid = useRef({ from: 0, start: 0, duration: 0 })
   useLayoutEffect(() => {
     if (!taps) return
+    if (!reduce.matches) spring.current.speed = Math.min(4, spring.current.speed + 3)
     flash.current = performance.now()
     invalidate()
-  }, [taps, invalidate])
+  }, [taps, invalidate, reduce])
   useLayoutEffect(() => {
     const from = earbuds.hinge.rotation.x
     const travel = Math.abs((open ? -1.87 : 0) - from) / 1.87
@@ -93,15 +98,49 @@ export function Feedback({
     }
     invalidate()
   }, [open, earbuds, invalidate])
-  useFrame(() => {
+  useFrame((_, dt) => {
+    const state = spring.current
+    if (state.speed || state.angle) {
+      for (let t = Math.min(dt, 0.05); t > 0; t -= 1 / 120) {
+        const h = Math.min(t, 1 / 120)
+        state.speed -= (330 * state.angle + 12 * state.speed) * h
+        state.angle += state.speed * h
+      }
+      if (reduce.matches || Math.abs(state.angle) + Math.abs(state.speed) / 18 < 0.001)
+        state.speed = state.angle = 0
+      mic.joint.rotation.z = state.angle
+      light.current?.position
+        .copy(mic.diode)
+        .sub(mic.pivot)
+        .applyQuaternion(mic.joint.quaternion)
+        .add(mic.pivot)
+      // Move only the suspended mic between passes at the start and end.
+      const moving = !!(state.angle || state.speed)
+      if (mic.joint.layers.isEnabled(1) !== moving) {
+        mic.joint.traverse((o) => {
+          if (
+            !(o instanceof T.Mesh) ||
+            (o.material.visible && o.material !== mic.indicator)
+          )
+            o.layers.set(moving ? 1 : 0)
+        })
+        dirty.current = true
+      }
+      invalidate()
+    }
     const now = performance.now()
-    if (input.update(now, dirty, sliding)) invalidate()
+    if (input.update(now, dirty, sliding || movingMouse.current)) invalidate()
     const motion = lid.current
     if (motion.duration) {
       const t = reduce.matches ? 1 : Math.min(1, (now - motion.start) / motion.duration)
       const ease = T.MathUtils.smoothstep(t, 0, 1)
       earbuds.hinge.rotation.x = T.MathUtils.lerp(motion.from, open ? -1.87 : 0, ease)
       earbuds.status.color.set(earbuds.hinge.rotation.x < -0.2 ? '#f2fffc' : '#595e62')
+      const layer = t === 1 ? 0 : 1
+      if (!earbuds.movingParts[0].layers.isEnabled(layer) || t === 1) {
+        for (const part of earbuds.movingParts) part.layers.set(layer)
+        dirty.current = true
+      }
       if (t === 1) motion.duration = 0
       else invalidate()
     }
@@ -114,7 +153,13 @@ export function Feedback({
     else flash.current = -Infinity
   })
   return (
-    <sprite layers={effects} position={mic.diode} scale={4.6} raycast={() => {}}>
+    <sprite
+      ref={light}
+      layers={effects}
+      position={mic.diode}
+      scale={4.6}
+      raycast={() => {}}
+    >
       <spriteMaterial
         ref={halo}
         map={glow}

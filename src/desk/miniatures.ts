@@ -2,9 +2,8 @@ import * as T from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { black, group, lit, type Model, solid, type XYZ } from './model'
 import { plate, print, sheet } from './parts'
-import { surface } from './textures'
 
-export function miniatures(m: Model) {
+export function miniatures(m: Model, fabric?: T.Texture) {
   const eyes = solid('#181218', 0.26, 0.08)
   const shine = lit('#fffdee')
   for (const plush of [false, true]) {
@@ -17,9 +16,7 @@ export function miniatures(m: Model) {
     )
     toy.name = plush ? 'plush' : 'figure'
     if (plush) toy.scale.setScalar(0.94)
-    const yellow = plush
-      ? solid('#ffdb0d', 0.99, 0, surface('felt'))
-      : solid('#ffca0b', 0.59, 0)
+    const yellow = plush ? solid('#ffdb0d', 0.99, 0, fabric) : solid('#ffca0b', 0.59, 0)
     if (plush) yellow.bumpMap = yellow.map
     yellow.bumpScale = 0.019
     m.ball(toy, yellow, 0, 1.96, 0, 1.95, 1.96, 1.74)

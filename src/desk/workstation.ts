@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { microphone, smallObjects } from './accessories'
 import { coaster, coffeeHeight, coffeeMug } from './coffee'
+import { windowShadows } from './daylight'
 import { gameCase } from './disc'
 import { secretDrawer } from './drawer'
 import { busPosition, busYaw, miniatures } from './miniatures'
@@ -11,7 +12,7 @@ import { keyboard } from './peripherals'
 import { consoleAndPad, consolePosition, consoleYaw } from './playstation'
 import { reflectDisplay } from './reflections'
 import { digitalClock, display } from './shelf'
-import { editor, landscape, paint, surface } from './textures'
+import { editor, landscape, paint } from './textures'
 import { lamp } from './tvarhand'
 
 function phoneStand(m: Model) {
@@ -80,26 +81,75 @@ function phoneStand(m: Model) {
   }
 }
 
-function furniture(m: Model, ink?: T.Texture) {
+type Surfaces = Record<
+  'grain' | 'weave' | 'plaster' | 'brushed' | 'wallPhoto' | 'mouseShadow',
+  T.Texture
+>
+
+// The geometry-only shadow bake skips textures. Keep cached loader textures
+// untouched so the wall, mat and smaller objects can use independent scales.
+function tile(source: T.Texture | undefined, x = 1, y = 1, color = false) {
+  if (!source) return
+  const map = source.clone()
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.repeat.set(x, y)
+  map.anisotropy = 8
+  if (color) map.colorSpace = T.SRGBColorSpace
+  return map
+}
+
+function furniture(m: Model, ink?: T.Texture, surfaces?: Surfaces) {
+  const grain = tile(surfaces?.grain, 1, 1, true)
   const p = m.root
-  const wood = solid('#e8c9af', 0.41, 0.03, surface('wood'))
-  const textile = surface('felt')
-  textile.wrapS = textile.wrapT = T.RepeatWrapping
-  textile.repeat.set(3, 2)
-  const felt = solid('#4a4748', 0.97, 0, textile)
-  felt.bumpMap = textile
-  felt.bumpScale = 0.046
+  const wood = solid('#e8c9af', 0.59, 0.03, grain)
+  if (grain) {
+    wood.bumpMap = wood.roughnessMap = grain
+    wood.bumpScale = 0.055
+  }
+  const textile = tile(surfaces?.weave, 6, 2.4, true)
+  const felt = solid('#514f51', 0.94, 0, textile)
+  felt.bumpMap = felt.map
+  felt.bumpScale = 0.025
   const steel = solid('#bdbbc8', 0.29, 0.62)
-  const plaster = surface('wall')
-  plaster.wrapS = plaster.wrapT = T.RepeatWrapping
-  plaster.repeat.set(8, 5)
-  const wall = solid('#777088', 0.98, 0, plaster)
+  // Use one full-height sample behind the desk. Only the outer edges
+  // beyond the front view need to continue the pattern.
+  const wallpaper = tile(surfaces?.wallPhoto, 1, 1, true)
+  if (wallpaper) {
+    const { width, height } = wallpaper
+    const across = (1000 / 500) * (height / width)
+    wallpaper.repeat.x = across
+    wallpaper.offset.x = (1 - across) / 2
+    wallpaper.wrapS = T.MirroredRepeatWrapping
+    wallpaper.wrapT = T.ClampToEdgeWrapping
+  }
+  const wall = solid('#ffffff', 0.98, 0, wallpaper)
+  if (wallpaper) {
+    // Recover contrast lost to linear filtering only when magnifying the photo.
+    wall.customProgramCacheKey = () => 'wallpaperSharpen'
+    wall.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `vec2 size = vec2(textureSize(map, 0));
+        vec2 pixel = vMapUv * size;
+        float footprint = max(length(dFdx(pixel)), length(dFdy(pixel)));
+        float strength = .55 * (1. - smoothstep(.5, 1., footprint));
+        vec2 stepUV = 1. / size;
+        vec3 center = texture2D(map, vMapUv).rgb;
+        vec3 average = .25 * (
+          texture2D(map, vMapUv + vec2(stepUV.x, 0.)).rgb +
+          texture2D(map, vMapUv - vec2(stepUV.x, 0.)).rgb +
+          texture2D(map, vMapUv + vec2(0., stepUV.y)).rgb +
+          texture2D(map, vMapUv - vec2(0., stepUV.y)).rgb
+        );
+        diffuseColor.rgb *= clamp(center + strength * (center - average), 0., 1.);`,
+      )
+    }
+  }
   m.plane(p, wall, 0, 61, -45, 1000, 500)
   m.box(p, '#625a58', 0, -72, -44, 950, 8, 2, 0.22)
   const frame = group(p, -3, 94, -43.81)
   m.box(frame, '#bdb5a8', 0, 0, -0.7, 37.9, 51.9, 0.65, 0.14)
   m.plane(frame, solid('#fff', 0.77, 0, ink), 0, 0, -0.31, 30.55, 44.55)
-  const grain = surface('wood')
   const molding = solid('#fff8e9', 0.63, 0, grain)
   for (let i = 0; i < 4; i++) {
     const side = group(frame)
@@ -154,10 +204,10 @@ function furniture(m: Model, ink?: T.Texture) {
   const green = lit('#97ffa1')
   for (let i = 0; i < 5; i++) m.ball(router, green, -2 + i, 1.67, 6.51, 0.18)
   for (const s of [-1, 1]) m.rod(router, white, [s * 7, 1, -6], [s * 9, 10, -10], 0.36)
-  return { clock, wall, wood, dock: phoneStand(m) }
+  return { clock, wall, wood, felt, dock: phoneStand(m) }
 }
 
-function displays(m: Model) {
+function displays(m: Model, brushed?: T.Texture) {
   const wallpaper = landscape()
   const screen = lit('#fff', wallpaper.texture)
   const code = lit('#fff', editor())
@@ -167,6 +217,11 @@ function displays(m: Model) {
   const laptop = group(m.root, 54, 0, 5, -0.51)
   laptop.name = 'laptop'
   const aluminum = solid('#d8d8dd', 0.29, 0.43)
+  if (brushed) {
+    aluminum.roughnessMap = aluminum.bumpMap = brushed
+    aluminum.roughness = 0.41
+    aluminum.bumpScale = 0.009
+  }
   const trim = solid('#9898a1', 0.33, 0.48)
   m.mesh(laptop, plate(23.4, 21, 1.6, 0.41, 0.098), aluminum, 0, 0.24, 0).rotation.x =
     -Math.PI / 2
@@ -219,18 +274,21 @@ export function workstation(
   cover?: T.Texture,
   ink?: T.Texture,
   atlas?: T.Texture,
+  surfaces?: Surfaces,
 ) {
   const m = new Model()
-  const { clock, wall, wood, dock } = furniture(m, ink)
-  const monitors = displays(m)
+  const { clock, wall, wood, felt, dock } = furniture(m, ink, surfaces)
+  const monitors = displays(m, tile(surfaces?.brushed))
   const light = lamp(m, fixture)
-  const mic = microphone(m)
-  const led = consoleAndPad(m, hardware)
-  miniatures(m)
+  const fabric = tile(surfaces?.weave, 1, 1, true)
+  const mic = microphone(m, fabric)
+  const { led, padLight } = consoleAndPad(m, hardware)
+  miniatures(m, fabric)
   const prepareInput = keyboard(m, hardware)
   const { lens, attachLid } = smallObjects(m)
   const reflect = reflectDisplay(wood, lens, monitors.screen)
-  const ripple = coffeeMug(m, atlas)
+  const windowSun = windowShadows(wall, wood, felt)
+  const ripple = coffeeMug(m, atlas, tile(surfaces?.plaster))
   // Keep the dial in cabinet coordinates while the case is batched.
   const knob = m.root.getObjectByName('volume')
   if (!knob) throw Error('Missing speaker knob')
@@ -242,15 +300,40 @@ export function workstation(
   knob.quaternion.identity()
   m.batch()
   m.root.add(mount)
+  if (surfaces) {
+    // The sun map is cached for up to a minute. Only the local shadow moves
+    // with the mouse, including during the Domino sequence.
+    for (const part of m.root.children) if (part.name === 'mouse') part.castShadow = false
+    const contact = new T.MeshBasicMaterial({
+      alphaMap: surfaces.mouseShadow,
+      color: '#09051a',
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.84,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    })
+    const plane = new T.PlaneGeometry(14, 20)
+      .rotateX(-Math.PI / 2)
+      .translate(27, 0.46, 16.3)
+    const patch = m.mesh(m.root, plane, contact, 0, 0, 0)
+    patch.name = 'mouse'
+    patch.renderOrder = 1
+    patch.raycast = () => {}
+  }
   const cones = monitors.drivers.map((prepare) => prepare())
   // Only test selectable surfaces on pointer moves. Use forgiving targets
   // for the steam and the PS5, including the gaps in the vents and buttons.
   for (const part of m.root.children) {
-    // Keep the clock LEDs in the same pass as their backing. Testing them
+    // Keep the clock digits in the same pass as their backing. Testing them
     // against resolved, multisampled depth hides segments at oblique angles.
     if (
       part instanceof T.Mesh &&
-      (part.material === mic.indicator ||
+      (part.material === led ||
+        part.material === clock.dots ||
+        part.material === clock.bloom ||
+        part.material === mic.indicator ||
         part.material === monitors.screen ||
         part.material === monitors.code ||
         part.material.name === 'espresso')
@@ -265,7 +348,18 @@ export function workstation(
       part.raycast = () => {}
     else if (part instanceof T.Mesh) part.geometry.computeBoundingBox()
   }
+  // The batch uses world coordinates. Put the microphone back on its hinge.
+  const joint = group(m.root, ...mic.pivot.toArray())
+  for (const part of m.root.children.filter((o) => o.name === 'mic')) {
+    joint.attach(part)
+    part.raycast = () => {}
+  }
   const hit = new T.MeshBasicMaterial({ visible: false })
+  // Keep the pivot pickable on layer zero throughout a spring animation.
+  const micTarget = m.mesh(joint, new T.CapsuleGeometry(3.6, 12.6, 4, 12), hit, 0, 0, 0)
+  micTarget.name = 'mic'
+  micTarget.quaternion.copy(mic.orientation)
+  micTarget.translateY(7)
   m.cylinder(knob, hit, 0, 0, 0.52, 2.4, 1.42).rotation.x = Math.PI / 2
   for (const part of knob.children) part.name = 'volume'
   const input = prepareInput(hit)
@@ -287,7 +381,7 @@ export function workstation(
   m.box(notes, hit, 0, 0.23, 0, 11, 0.5, 11).name = 'notes'
   const drawer = secretDrawer(m, hit, monitors.wallpaper.texture, wood)
   const earbuds = attachLid(hit)
-  // A soft footprint on the plaster. Only this overlay redraws with the bass.
+  // A soft footprint on the wallpaper. Only this overlay redraws with the bass.
   const spill = lit(
     '#fe8cc4',
     paint(512, 352, (ctx) => {
@@ -414,7 +508,7 @@ export function workstation(
     frames,
     glasses,
     drawer,
-    mic,
+    mic: { ...mic, joint },
     earbuds,
     spill,
     game,
@@ -425,7 +519,9 @@ export function workstation(
     ripple,
     light,
     wall,
+    windowSun,
     led,
+    padLight,
     dock,
     resizeTargets,
     showBus,

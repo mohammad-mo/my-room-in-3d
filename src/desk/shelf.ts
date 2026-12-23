@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { black, group, lit, type Model, solid } from './model'
+import { monitor } from './monitor'
 import { plate, print, rounded, sheet } from './parts'
 import { paint } from './textures'
 
@@ -27,8 +28,16 @@ export function digitalClock(m: Model) {
   map.magFilter = map.minFilter = T.NearestFilter
   map.generateMipmaps = false
   const led = lit('#fff', map)
+  // Shear the entire face so the insert edges stay parallel to the digits.
+  const slope = 0.145
+  const face = group(p)
+  face.matrixAutoUpdate = false
+  face.matrix.makeShear(0, 0, slope, 0, 0, 0)
   // One texel per diffuser. The open spaces between the segments stay empty.
-  for (const [i, x] of [-8.52, -4.05, 4.05, 8.52].entries()) {
+  for (const [i, x] of [-8.64, -4.13, 4.13, 8.64].entries()) {
+    // Black joins fill the small triangular gaps between the six outer segments.
+    for (const side of [-1, 1])
+      m.box(face, black, x + side * 1.77, 0, -0.04, 1.15, 1.75, 1.8, 0.06)
     for (const [j, [dx, dy]] of [
       [0, 3.54],
       [1.77, 1.77],
@@ -48,33 +57,45 @@ export function digitalClock(m: Model) {
           [-1.29, 0.48],
         ].map(([a, b]) => new T.Vector2(a, b)),
       )
-      const unit = group(p, x + dx + dy * 0.102, dy, 0)
-      if (j % 3) unit.rotation.z = Math.PI / 2 - 0.102
+      const unit = group(face, x + dx, dy, 0)
+      if (j % 3) unit.rotation.z = Math.PI / 2
       m.mesh(unit, sheet(shape, 1.82, 0.094), black, 0, 0, 0)
-      const face = new T.ShapeGeometry(shape)
-      const uv = face.attributes.uv
+      const diffuser = new T.ShapeGeometry(shape)
+      const uv = diffuser.attributes.uv
       for (let k = 0; k < uv.count; k++) uv.setXY(k, (7 * i + j + 0.5) / 28, 0.5)
-      m.mesh(unit, face, led, 0, 0, 0.92).scale.set(0.91, 0.82, 1)
+      m.mesh(unit, diffuser, led, 0, 0, 0.92).scale.set(0.91, 0.82, 1)
     }
   }
-  m.box(p, black, 0, 0, 0, 3.98, 6.83, 1.74, 0.22)
-  m.box(p, '#c1c0c3', 0, 0, 0.85, 3.87, 6.58, 0.11, 0.049)
-  for (const x of [-0.9, 0, 0.9]) m.box(p, black, x, 3.46, 0, 0.62, 0.22, 0.47, 0.06)
+  m.box(face, black, 0, 0, 0, 3.87, 6.61, 1.76, 0.1)
+  const silver = solid('#d9dce2', 0.54, 0.08)
+  m.box(face, silver, 0, 0, 0.87, 3.56, 6.34, 0.078, 0.031)
+  for (const x of [-0.82, 0, 0.82]) m.box(face, black, x, 3.34, 0, 0.49, 0.16, 0.44, 0.05)
 
-  // The two separator LEDs are always lit.
+  // Round lenses and upright lettering sit on the slanted insert.
+  const indicator = solid('#c4c6cc', 0.71, 0.03)
   const dots = lit('#fffaf0')
-  for (const y of [-1.4, 1.4]) m.ball(p, dots, 0, y, 0.958, 0.252, 0.252, 0.025)
-  for (const [i, label] of ['PM', 'AL', 'TEMP'].entries())
-    m.plane(
-      p,
-      print(label, black),
-      i ? 1.12 : -1.18,
-      i === 2 ? -2.07 : 2.55,
-      0.92,
-      1.4,
-      0.39,
-    )
-  m.box(p, black, 0, -4, 0, 7.9, 0.45, 1.04, 0.12)
+  const bloom = lit('#ffffff', m.glow)
+  bloom.color = dots.color
+  bloom.transparent = true
+  bloom.blending = T.AdditiveBlending
+  bloom.opacity = 0.34
+  bloom.depthWrite = false
+  for (const y of [-1.38, 1.38]) {
+    const x = slope * y
+    m.ball(p, indicator, x, y, 0.91, 0.267, 0.267, 0.009)
+    m.ball(p, dots, x, y, 0.926, 0.271, 0.271, 0.025)
+    m.plane(p, bloom, x, y, 0.954, 1.65, 1.65)
+  }
+  for (const [label, x, y] of [
+    ['PM', -1.12, 2.66],
+    ['AL', 1.04, 2.66],
+    ['TEMP', 1.05, -1.57],
+  ] as const) {
+    const labelX = x + slope * y
+    m.plane(p, print(label, '#17171b', 700), labelX, y, 0.924, 1.36, 0.35)
+    m.ball(p, indicator, labelX, y - 0.45, 0.908, 0.209, 0.209, 0.018)
+  }
+  m.box(p, black, 0, -3.91, 0, 7.9, 0.29, 1.04, 0.09)
   for (const s of [-1, 1]) {
     m.rod(p, black, [3 * s, -3.95, 0], [4.42 * s, -4.79, 0], 0.26, 0.46)
     m.box(p, black, 4.32 * s, -4.81, 0, 0.79, 0.34, 3.82, 0.14)
@@ -96,63 +117,14 @@ export function digitalClock(m: Model) {
     }
     map.needsUpdate = true
   }
-  return { update, dots }
+  return { update, dots, bloom }
 }
 
-export const panelTilt = 0.072
-export const screenCenter = new T.Vector3(-3, 38.9, -28).add(
-  new T.Vector3(0, 0.53, 1.13).applyAxisAngle(new T.Vector3(1, 0, 0), -panelTilt),
-)
-export const screenWidth = 68.1
-export const screenHeight = 28.73
+export { panelTilt, screenCenter, screenHeight, screenWidth } from './monitor'
 export const speakerX = [-44, 38]
 
 export function display(m: Model, screen: T.Material) {
-  const p = group(m.root, -3, 13, -28)
-  p.name = 'monitor'
-  const panel = group(p, 0, 25.9, 0)
-  panel.rotation.x = -panelTilt
-  const gloss = solid('#121218', 0.23, 0.19)
-  m.mesh(panel, plate(70.25, 32.8, 0.65, 2.1, 0.2), gloss, 0, 0, 0)
-  m.mesh(panel, plate(70.14, 32.65, 0.65, 0.79, 0.15), black, 0, 0, -1.5)
-  m.mesh(panel, plate(60, 26, 4, 2.88, 1.26), black, 0, 0, -2.62)
-  m.plane(panel, screen, 0, 0.53, 1.13, screenWidth, screenHeight)
-  m.mesh(panel, plate(70.02, 1.54, 0.48, 0.21, 0.08), gloss, 0, -15.58, 1.08)
-  m.box(panel, gloss, 0, -16.31, 0.8, 4, 0.65, 0.51, 0.21)
-  m.plane(panel, print('LG', '#cccbd0', 800), 0.48, -15.59, 1.203, 2.97, 0.91)
-  m.cylinder(panel, '#cbcbd0', -0.53, -15.59, 1.206, 0.41, 0.035).rotation.x = Math.PI / 2
-  m.plane(panel, print('L', black), -0.53, -15.59, 1.23, 1.84, 0.61)
-  m.box(p, gloss, 0, 6.97, -6, 5.04, 14.4, 4, 0.84).rotation.x = 0.42
-  m.cylinder(p, black, 0, 13.13, -3.64, 1.59, 5.15).rotation.z = Math.PI / 2
-  m.mesh(p, plate(6.7, 4.9, 1.07, 0.59, 0.19), gloss, 0, 3.6, -7.59).rotation.x = -1.57
-  // ArcLine foot has a broad flat top and two low, swept tips.
-  const foot = new T.BoxGeometry(37, 1.13, 4.33, 48, 1, 2)
-  const v = foot.attributes.position
-  for (let i = 0; i < v.count; i++) {
-    const x = v.getX(i),
-      z = v.getZ(i),
-      t = x / 18.5
-    v.setXYZ(
-      i,
-      x - z * 0.37 * t,
-      v.getY(i) + 0.62 + 0.51 * (1 - t * t),
-      z - 5.48 + 12 * t * t,
-    )
-  }
-  foot.computeVertexNormals()
-  m.mesh(p, foot, gloss, 0, 0, 0)
-  m.box(p, gloss, 0, 0.81, -7.56, 5.29, 1.61, 6.68, 0.64)
-  m.wire(
-    p,
-    black,
-    [
-      [1, 12, -4],
-      [3, 3, -10],
-      [6, -1, -13],
-      [4, -12, -13],
-    ],
-    0.18,
-  )
+  monitor(m, screen)
   return speakerX.map((x, i) => speaker(m, x, i ? 1 : -1))
 }
 
@@ -402,9 +374,13 @@ function speaker(m: Model, x: number, side: number) {
     mesh.updateMorphTargets()
     const weights = mesh.morphTargetInfluences
     if (!weights) throw new Error('Missing speaker morph target')
-    mesh.layers.set(1)
     mesh.castShadow = false
-    return (bass: number) => {
+    return (bass: number, playing: boolean, dirty: { current: boolean }) => {
+      // Only redraw the cone separately while the audio drives its morph.
+      if (mesh.layers.isEnabled(1) !== playing) {
+        mesh.layers.set(playing ? 1 : 0)
+        dirty.current = true
+      }
       // Leave clearance between the back of the diaphragm and the baffle.
       weights[0] = bass < 0 ? bass * 0.28 : bass
     }

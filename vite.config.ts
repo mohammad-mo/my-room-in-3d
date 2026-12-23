@@ -126,6 +126,8 @@ function notesApi(): Plugin {
 }
 export default defineConfig({
   resolve: { tsconfigPaths: true },
+  // Prepare the lazy room's mirror and car before the first scene switch.
+  optimizeDeps: { include: ['three/examples/jsm/objects/Reflector.js', 'cannon-es'] },
   server: {
     fs: {
       // Preserve Vite's default exclusions and block the old local guestbook.

@@ -1,59 +1,66 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { type RefObject, useEffect, useMemo } from 'react'
 import * as T from 'three'
+import { draft, eddy } from './airflow'
 import { overlayDepth } from './model'
 import { effects } from './render'
 import { paint, randomSequence } from './textures'
 
+// Store three independent sheets of streaks in the RGB channels. The GPU
+// scrolls them at different speeds without uploading a canvas every frame.
 function windowLight() {
   const rand = randomSequence(433)
-  const drops = Array.from({ length: 240 }, () => ({
-    x: rand() * 512,
-    y: rand() * 512,
-    s: rand(),
-    phase: rand() * 6.28,
-  }))
-  const map = paint(512, 512, () => {})
-  map.anisotropy = 1
-  const c = map.image.getContext('2d') as CanvasRenderingContext2D
-  const haze = c.createRadialGradient(265, 260, 5, 265, 260, 250)
-  haze.addColorStop(0, '#a4cdff80')
-  haze.addColorStop(1, '#73abff00')
-  function draw(time: number) {
-    c.clearRect(0, 0, 512, 512)
-    c.fillStyle = haze
+  const map = paint(512, 512, (c) => {
+    c.fillStyle = 'black'
     c.fillRect(0, 0, 512, 512)
-    c.globalCompositeOperation = 'source-atop'
+    c.globalCompositeOperation = 'lighter'
     c.lineCap = 'round'
-    for (const { x, y, s, phase } of drops) {
-      const speed = s ** 3
-      const t = time * (0.3 + s) + phase
-      const py = ((y + time * (7 + speed * 72) + Math.sin(t) * speed * 36) % 555) - 20
-      const px = x + Math.sin(t * 0.7) * 3
-      const len = 2 + speed * 24 * (1 + 0.6 * Math.cos(t))
-      c.strokeStyle = 'rgba(15,35,67,.53)'
-      c.lineWidth = 1 + 3 * s
-      c.beginPath()
-      c.moveTo(px, py)
-      c.lineTo(px + 1, py - len)
-      c.stroke()
-      c.strokeStyle = 'rgba(227,247,255,.92)'
+    for (let i = 0; i < 240; i++) {
+      const s = rand(),
+        x = rand() * 504 + 4,
+        y = rand() * 512
+      const length = 2 + s ** 3 * 28
+      c.strokeStyle = s < 0.5 ? '#d00000' : s < 0.82 ? '#00dd00' : '#0000ee'
       c.lineWidth = 0.8 + 1.6 * s
-      c.beginPath()
-      c.moveTo(px + 1.6, py + 1)
-      c.lineTo(px + 2.2, py - len * 0.65)
-      c.stroke()
+      for (const top of [y, y + 512]) {
+        c.beginPath()
+        c.moveTo(x, top)
+        c.lineTo(x + 1, top - length)
+        c.stroke()
+      }
     }
-    c.globalCompositeOperation = 'destination-out'
-    c.fillStyle = '#0009'
-    c.fillRect(245, 0, 8, 512)
-    c.fillRect(0, 221, 512, 8)
-    c.globalCompositeOperation = 'source-over'
-    map.needsUpdate = true
-  }
-  draw(0)
-  return { map, draw }
+  })
+  map.colorSpace = T.NoColorSpace
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  return { streaks: new T.Uniform(map), weather: new T.Uniform(new T.Vector3()) }
 }
+
+const rainVertex = `
+varying vec2 pane;
+void main(){
+  pane=uv;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+}`
+const rainFragment = `
+uniform sampler2D streaks;
+uniform vec3 weather;
+uniform vec2 intensity;
+varying vec2 pane;
+
+void main(){
+  float time=weather.x, wind=weather.y, flash=weather.z;
+  vec2 p=pane;
+  p.x+=wind*(p.y-.5)*.06;
+  float drops=texture2D(streaks,p+vec2(0.,time*.018)).r
+    +texture2D(streaks,p+vec2(wind*.007,time*.056)).g
+    +texture2D(streaks,p+vec2(wind*.014,time*.143)).b;
+  vec2 bar=abs(pane-vec2(.486,.56));
+  float frame=mix(.4,1.,smoothstep(.006,.01,min(bar.x,bar.y)));
+  float haze=max(0.,1.-length(pane-vec2(.52,.49))*2.05);
+  vec3 light=mix(vec3(.37,.60,1.),vec3(.81,.94,1.),min(drops,1.));
+  gl_FragColor=vec4(light,.50*haze*frame*(intensity.x+flash*intensity.y));
+  #include <colorspace_fragment>
+}`
 
 function dustSeeds() {
   const random = randomSequence(2221)
@@ -66,19 +73,29 @@ function dustSeeds() {
 }
 
 export function Air({
+  lightning,
   fireflies,
   rain,
   dust,
   dustPosition,
   glow,
 }: {
+  lightning: RefObject<number>
   fireflies: boolean
   rain: boolean
   dust: boolean
   dustPosition: T.Vector3
   glow: T.Texture
 }) {
-  const windowPane = useMemo(windowLight, [])
+  const pane = useMemo(windowLight, [])
+  const wall = useMemo(
+    () => ({ ...pane, intensity: new T.Uniform(new T.Vector2(0.72, 0.28)) }),
+    [pane],
+  )
+  const desk = useMemo(
+    () => ({ ...pane, intensity: new T.Uniform(new T.Vector2(0.56, 0.42)) }),
+    [pane],
+  )
   const seeds = useMemo(dustSeeds, [])
   const motes = useMemo(
     () => new T.BufferAttribute(new Float32Array(seeds.length * 3), 3),
@@ -92,16 +109,15 @@ export function Air({
     [],
   )
   const invalidate = useThree((s) => s.invalidate)
-  const last = useRef(-1)
   const reduced = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), [])
-  useEffect(() => () => windowPane.map.dispose(), [windowPane])
+  useEffect(() => () => pane.streaks.value.dispose(), [pane])
   useEffect(() => {
     if (!rain && !dust && !fireflies) return
     let timer: number
     function schedule() {
       clearInterval(timer)
       invalidate()
-      if (!document.hidden && !reduced.matches)
+      if (!rain && !document.hidden && !reduced.matches)
         timer = window.setInterval(() => invalidate(), 50)
     }
     schedule()
@@ -132,19 +148,20 @@ export function Air({
       flies.positions.needsUpdate = flies.colors.needsUpdate = true
     }
     if (dust) {
+      const breeze = draft(t)
       seeds.forEach(([x, y, z, offset], i) => {
         motes.setXYZ(
           i,
-          14 * x + 2 * Math.sin(t * 0.42 + offset),
-          y * 13 + 2.6 * Math.cos(t * 0.32 + offset),
-          z * 10 + 2 * Math.sin(t * 0.26 + offset),
+          14 * x + 2.4 * breeze + 1.8 * eddy(t, offset),
+          y * 13 + 2.8 * eddy(t, offset + 10),
+          z * 10 + 2 * eddy(t, offset + 20),
         )
       })
       motes.needsUpdate = true
     }
-    if (rain && t - last.current > 0.064) {
-      windowPane.draw(t)
-      last.current = t
+    if (rain) {
+      pane.weather.value.set(t, draft(t), lightning.current)
+      if (!document.hidden && !reduced.matches) invalidate()
     }
   })
   return (
@@ -196,12 +213,13 @@ export function Air({
         raycast={() => {}}
       >
         <planeGeometry args={[106, 132]} />
-        <meshBasicMaterial
+        <shaderMaterial
           {...overlayDepth}
           transparent
-          opacity={0.79}
+          uniforms={wall}
+          vertexShader={rainVertex}
+          fragmentShader={rainFragment}
           depthWrite={false}
-          map={windowPane.map}
           blending={T.AdditiveBlending}
         />
       </mesh>
@@ -216,12 +234,13 @@ export function Air({
         raycast={() => {}}
       >
         <planeGeometry args={[116, 92]} />
-        <meshBasicMaterial
+        <shaderMaterial
           {...overlayDepth}
           transparent
-          opacity={0.68}
+          uniforms={desk}
+          vertexShader={rainVertex}
+          fragmentShader={rainFragment}
           depthWrite={false}
-          map={windowPane.map}
           blending={T.AdditiveBlending}
         />
       </mesh>

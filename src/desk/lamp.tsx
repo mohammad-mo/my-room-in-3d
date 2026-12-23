@@ -84,6 +84,22 @@ export function Lamp({
   })
   return (
     <>
+      {/* A faint outer halo scatters through dust around the hot bulb. */}
+      <sprite
+        visible={on && fault === null && !outage}
+        position={center}
+        scale={[63, 63, 1]}
+        raycast={() => {}}
+      >
+        <spriteMaterial
+          map={sprite.material.map}
+          color="#ffb768"
+          transparent
+          opacity={late ? 0.09 : 0.15}
+          depthWrite={false}
+          blending={T.AdditiveBlending}
+        />
+      </sprite>
       <pointLight
         ref={source}
         layers={layers}

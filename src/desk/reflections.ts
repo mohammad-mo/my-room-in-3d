@@ -75,6 +75,11 @@ const woodProjection = `
   float strength=top*edge*smoothstep(.02,.35,facing)*smoothstep(0.,.22,eyeRay.y);
   vec3 sheen=texture2D(picture,clamp(st,.01,.99),3.7).rgb;
   outgoingLight+=intensityReflection*strength*sheen*.155;
+  // Broad diffuse spill from the nearest part of the live monitor image.
+  vec2 offset = surfacePoint.xz - panelCenter.xz;
+  float falloff = exp(-dot(offset*vec2(.024,.042),offset*vec2(.024,.042)));
+  vec3 wash = texture2D(picture,vec2(clamp(.5+offset.x/panelSize.x,.05,.95),.3),5.).rgb;
+  outgoingLight += intensityReflection * top * falloff * wash * diffuseColor.rgb * .36;
 `
 
 // A slightly convex lens compresses the image across each eye. Use the
@@ -86,6 +91,12 @@ const lensProjection = `
   float edge=1.-smoothstep(.39,.55,max(abs(st.x-.5),abs(st.y-.5)));
   float strength=edge*smoothstep(.0,.32,eyeRay.y)*smoothstep(0.,.3,eyeRay.z)*intensityReflection;
   vec3 reflected=texture2D(picture,clamp(st,.01,.99),.45).rgb;
-  outgoingLight+=reflected*strength*1.35;
+  // A partial thumbprint near the rim only catches the monitor at an angle.
+  vec2 mark = (lensPoint-vec2(5.6,-1.05))*vec2(1.,.76);
+  float radius = length(mark + .05*sin(mark.yx*5.));
+  float ridge = sin(87.*radius) * (1.-smoothstep(.012,.065,fwidth(radius)));
+  float smudge = (1.-smoothstep(.42,.94,radius)) * (.55+.45*ridge);
+  outgoingLight+=reflected*strength*(1.35-.21*smudge);
+  diffuseColor.a+=strength*smudge*.045;
   diffuseColor.a+=strength*.115;
 `

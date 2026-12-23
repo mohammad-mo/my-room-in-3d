@@ -242,7 +242,6 @@ export function DominoMotion({
 }) {
   const invalidate = useThree((s) => s.invalidate)
   const drops = useRef<T.Group>(null)
-  const mouseShadow = useRef<T.Mesh>(null)
   const busShadow = useRef<T.Mesh>(null)
   const pool = useRef<T.Group>(null)
   useLayoutEffect(() => {
@@ -300,8 +299,6 @@ export function DominoMotion({
       // The mouse's left edge starts at x=23.9, the keyboard ends at x=9.
       const slide = smooth(t, 1260, at.impact) - 0.115 * smooth(t, at.impact, 2180)
       for (const part of mouse) part.position.set(-14.9 * slide, 0, 3.8 * slide)
-      if (mouseShadow.current)
-        mouseShadow.current.position.set(27 - 14.9 * slide, 0.452, 16.3 + 3.8 * slide)
       const drive = smooth(t, at.drive, at.panic + 200)
       const yaw = -busYaw * smooth(drive, 0, 0.42)
       offset.set(-14.7 * drive, 0, 2.4 * smooth(drive, 0, 0.44))
@@ -365,26 +362,10 @@ export function DominoMotion({
   return (
     <>
       {!run.reduced && (
-        <>
-          <mesh ref={mouseShadow} layers={effects} rotation-x={-Math.PI / 2}>
-            <planeGeometry args={[11, 18]} />
-            <meshBasicMaterial
-              map={glow}
-              color="#09051a"
-              transparent
-              depthWrite={false}
-            />
-          </mesh>
-          <mesh ref={busShadow} layers={effects} rotation-x={-Math.PI / 2}>
-            <planeGeometry args={[19, 9]} />
-            <meshBasicMaterial
-              map={glow}
-              color="#09051a"
-              transparent
-              depthWrite={false}
-            />
-          </mesh>
-        </>
+        <mesh ref={busShadow} layers={effects} rotation-x={-Math.PI / 2}>
+          <planeGeometry args={[19, 9]} />
+          <meshBasicMaterial map={glow} color="#09051a" transparent depthWrite={false} />
+        </mesh>
       )}
       <group ref={drops}>
         {[0, 1, 2, 3, 4, 5, 6].map((i) => (

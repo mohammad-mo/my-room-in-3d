@@ -14,6 +14,7 @@ import {
   Sparkles,
   Sunset,
   Usb,
+  WandSparkles,
   X,
 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
@@ -82,6 +83,13 @@ export function Atmosphere({
           </button>
           <button type="button" aria-pressed={flies} onClick={toggleFlies}>
             <Sparkles /> Fireflies{flies && <Check />}
+          </button>
+          <button
+            type="button"
+            aria-pressed={e.sparks}
+            onClick={() => e.setSparks(!e.sparks)}
+          >
+            <WandSparkles /> Tap sparks{e.sparks && <Check />}
           </button>
           <button type="button" onClick={() => e.setOutage(true)}>
             <PowerOff />

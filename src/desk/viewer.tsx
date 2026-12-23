@@ -33,6 +33,7 @@ import {
 } from 'react'
 import * as T from 'three'
 import { takeHomecoming, turnRoomKey, useBusStage } from '../bus-mission'
+import { draft } from './airflow'
 import { ArcadeBar, PlayablePad } from './arcade'
 import { Air } from './atmosphere'
 import { coaster } from './coffee'
@@ -54,6 +55,7 @@ import { Lamp } from './lamp'
 import { Media } from './media'
 import { switches, useMonitorSleep, usePreference, useVisit } from './memory'
 import { busPosition } from './miniatures'
+import { sleepingPanel } from './monitor'
 import { rounded } from './parts'
 import { type PhoneView, phoneCenter, phoneTilt } from './phone'
 import { Phone } from './phone-view'
@@ -61,6 +63,8 @@ import { type Playback, powerDelay, usePlayback } from './playback'
 import { warmMedia } from './preload'
 import { DeskRenderer } from './render'
 import { panelTilt, screenCenter } from './shelf'
+import { SlidingMouse } from './sliding-mouse'
+import { type Burst, Sparks } from './sparks'
 import { Steam } from './steam'
 import { Storm } from './storm'
 import { SunsetRun } from './sunset-run'
@@ -84,12 +88,13 @@ import { useSun } from './sunlight'
 // from the cached desk during animation.
 const roomLights = new T.Layers()
 roomLights.enable(1)
+const powerWhite = new T.Color(0xffffff)
 
 type ScreenLayout = 'desktop' | 'swapped' | 'editor'
 const hints: Record<string, string> = {
   coffee: "Refill coffee · How you doin'?",
   keyboard: 'Play typing sound',
-  mouse: 'Click Xiaomi mouse',
+  mouse: 'Drag to slide · Tap to click',
   mic: 'Tap microphone · Live spectrum',
   notes: 'Desk guestbook',
   glasses: 'Wear glasses · Developer Vision',
@@ -361,15 +366,7 @@ function Director({
   )
 }
 
-function ContactShadows({
-  desk,
-  shelf,
-  sliding,
-}: {
-  desk: T.Texture
-  shelf: T.Texture
-  sliding: boolean
-}) {
+function ContactShadows({ desk, shelf }: { desk: T.Texture; shelf: T.Texture }) {
   // ShapeGeometry takes UVs from the original XY points, so build the
   // coaster shadow in [0,1] before centering it on the felt.
   const padShape = useMemo(
@@ -386,30 +383,8 @@ function ContactShadows({
       return map
     }
     const mat = crop(-6, 21, 89, 35)
-    if (sliding) {
-      // Remove only the parked mouse from the baked shadow on the felt.
-      const canvas = document.createElement('canvas')
-      const image = desk.image as HTMLImageElement
-      const scale = image.width / 160
-      canvas.width = image.width
-      canvas.height = image.height
-      const ctx = canvas.getContext('2d')
-      if (ctx) {
-        ctx.drawImage(image, 0, 0)
-        ctx.scale(scale, scale)
-        ctx.translate(107, 56.3)
-        ctx.scale(7, 9)
-        const fade = ctx.createRadialGradient(0, 0, 0.72, 0, 0, 1)
-        fade.addColorStop(0, '#303030')
-        fade.addColorStop(1, '#30303000')
-        ctx.fillStyle = fade
-        ctx.fillRect(-1, -1, 2, 2)
-        mat.source = new T.Source(canvas)
-        mat.needsUpdate = true
-      }
-    }
     return [mat, crop(coaster[0], coaster[2], 10, 10)]
-  }, [desk, sliding])
+  }, [desk])
   useEffect(
     () => () => {
       mat.dispose()
@@ -557,13 +532,32 @@ function Scene({
     ['/desk-hardware.glb', '/tvarhand.glb'],
     false,
   )
-  const [desk, shelf, cover, ink, atlas, emptyShelf] = useTexture([
+  const [
+    desk,
+    shelf,
+    cover,
+    ink,
+    atlas,
+    emptyShelf,
+    grain,
+    weave,
+    plaster,
+    brushed,
+    wallPhoto,
+    mouseShadow,
+  ] = useTexture([
     '/desk-shadow.png',
     '/shelf-shadow.png',
     '/rdr2-cover.jpg',
     '/wall-ink.webp',
     '/bakedTexture3.jpg',
     '/shelf-empty.png',
+    '/desk-grain.webp',
+    '/desk-weave.webp',
+    '/desk-plaster.webp',
+    '/desk-brushed.webp',
+    '/desk-wallpaper.png',
+    '/mouse-shadow.png',
   ])
   const {
     m,
@@ -583,7 +577,9 @@ function Scene({
     ripple,
     light,
     wall,
+    windowSun,
     led,
+    padLight,
     dock,
     resizeTargets,
     showBus,
@@ -594,8 +590,27 @@ function Scene({
     const print = ink.clone()
     print.colorSpace = T.SRGBColorSpace
     print.anisotropy = 8
-    return workstation(hardware, fixture, map, print, atlas)
-  }, [hardware, fixture, cover, ink, atlas])
+    return workstation(hardware, fixture, map, print, atlas, {
+      grain,
+      weave,
+      plaster,
+      brushed,
+      wallPhoto,
+      mouseShadow,
+    })
+  }, [
+    hardware,
+    fixture,
+    cover,
+    ink,
+    atlas,
+    grain,
+    weave,
+    plaster,
+    brushed,
+    wallPhoto,
+    mouseShadow,
+  ])
   const invalidate = useThree((s) => s.invalidate)
   const gl = useThree((s) => s.gl)
   const narrow = useThree((s) => s.size.width < 630)
@@ -616,6 +631,7 @@ function Scene({
     dirty.current = true
     invalidate()
   }, [m, extras.mug, invalidate])
+  const lightning = useRef(0)
   const sunLight = useRef<T.DirectionalLight>(null)
   const mission = useBusStage()
   const away = mission !== 'parked' && mission !== 'rescued'
@@ -629,6 +645,7 @@ function Scene({
   const outage = extras.outage || domino.phone
   const movingProps =
     domino.run && !domino.phone && domino.cue !== 'recover' ? domino.run : null
+  const movingMouse = useRef(false)
   const sliding = !!movingProps && !movingProps.reduced
   const silent = extras.outage || (domino.phone && domino.cue === 'dark')
   const { folder, meter } = useDisplays(extras)
@@ -673,19 +690,27 @@ function Scene({
   const { deadline, clockAction, playing, stage } = playback
   useEffect(() => {
     let id: number
+    let lastMinute = -1
     function tick() {
       clearTimeout(id)
+      if (document.hidden) return
       const now = Date.now()
       const left = deadline === null ? null : Math.max(0, deadline - now)
-      clock.update(left === null ? null : Math.ceil(left / 1000))
-      if (outage) clock.dots.color.set(0)
-      dirty.current = true
+      const seconds = left === null ? null : Math.ceil(left / 1000)
+      const minute = Math.floor(now / 60000)
+      // The separator renders independently of the cached digits.
+      if (seconds !== null || minute !== lastMinute) {
+        clock.update(seconds)
+        lastMinute = minute
+        dirty.current = true
+      }
+      const on = !outage && (seconds ?? Math.floor(now / 1000)) % 2 === 0
+      clock.dots.visible = clock.bloom.visible = on
       invalidate()
-      if (left !== 0)
-        id = window.setTimeout(
-          tick,
-          left === null ? 60000 - (now % 60000) + 10 : ((left - 1) % 1000) + 5,
-        )
+      if (!outage && left !== 0) {
+        const delay = left === null ? 1000 - (now % 1000) : ((left - 1) % 1000) + 1
+        id = window.setTimeout(tick, delay + 5)
+      }
     }
     tick()
     document.addEventListener('visibilitychange', tick)
@@ -702,6 +727,43 @@ function Scene({
     [m, light],
   )
   const reduce = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), [])
+  // Passing clouds change illumination, not geometry. Reuse the shadow map
+  // and refresh the cached room only when the light level actually changes.
+  useLayoutEffect(() => {
+    const sun = sunLight.current
+    if (!sun) return
+    const base = outage ? 0.035 : late ? 0.66 : 1.04 + 1.1 * brightness + 1.7 * golden
+    const daylight = outage || late || rain ? 0 : Math.min(1, brightness + golden)
+    let timer: number | undefined
+    let previous = -1
+    const update = () => {
+      const cloud = reduce.matches
+        ? 0
+        : T.MathUtils.smoothstep(draft(performance.now() * 0.00042), -0.32, 0.72)
+      const cover = daylight * cloud
+      if (Math.abs(cover - previous) < 0.012) return
+      previous = cover
+      windowSun.set(sunX / 168, 0.88 - golden * 0.56, daylight * (1 - cover * 0.83))
+      sun.intensity = base * (1 - cover * 0.32)
+      dirty.current = true
+      invalidate()
+    }
+    function schedule() {
+      clearInterval(timer)
+      if (document.hidden) return
+      previous = -1
+      update()
+      if (daylight && !reduce.matches) timer = window.setInterval(update, 500)
+    }
+    schedule()
+    document.addEventListener('visibilitychange', schedule)
+    reduce.addEventListener('change', schedule)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', schedule)
+      reduce.removeEventListener('change', schedule)
+    }
+  }, [brightness, golden, invalidate, late, outage, rain, reduce, sunX, windowSun])
   const travel = useRef({ extension: 0, turn: 0 })
   useFrame((_, delta) => {
     const state = travel.current
@@ -734,7 +796,7 @@ function Scene({
     const animate = !outage && playing && stage && !reduce.matches && !document.hidden
     let bass = 0
     cones.forEach((move, i) => {
-      move(animate ? stage.meters[i].read() : 0)
+      move(animate ? stage.meters[i].read() : 0, !!animate, dirty)
       if (animate) bass += stage.meters[i].level / cones.length
     })
     // Let each beat bloom gently and decay more slowly. Keep the room cached.
@@ -750,7 +812,7 @@ function Scene({
   })
   useLayoutEffect(() => {
     dirty.current = true
-    wall.color.set('#8c8987').lerp(new T.Color('#c2bbb3'), brightness)
+    wall.color.set('#b4b4b4').lerp(new T.Color('#fafafa'), brightness)
     invalidate()
   }, [invalidate, wall, brightness])
   useLayoutEffect(() => {
@@ -772,6 +834,40 @@ function Scene({
     }
   }, [m, arcade])
   const { phase } = playback
+  const powered = !outage && (!!arcade || domino.power || phase !== 'off')
+  const powerStart = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    padLight.set(powered ? '#328bff' : '#000000')
+    dirty.current = true
+    if (outage || reduce.matches || (!powered && !led.visible)) {
+      powerStart.current = null
+      led.visible = powered
+      led.color.set('#ffffff')
+      led.opacity = 1
+    } else {
+      powerStart.current = performance.now()
+      led.visible = true
+    }
+    invalidate()
+  }, [powered, outage, led, padLight, invalidate, reduce])
+  // Decoder readiness varies. Keep the light sequence independent of playback.
+  useFrame(() => {
+    if (powerStart.current === null) return
+    const t = (performance.now() - powerStart.current) / (powered ? 2200 : 1250)
+    if (powered) {
+      led.color.set('#1265ff').lerp(powerWhite, T.MathUtils.smoothstep(t, 0.55, 1))
+      led.opacity = 0.65 + 0.35 * Math.cos(t * Math.PI * 4)
+    } else {
+      led.color.set('#ffffff')
+      led.opacity =
+        (0.6 + 0.4 * Math.cos(t * Math.PI * 2)) * (1 - T.MathUtils.smoothstep(t, 0.74, 1))
+    }
+    if (t >= 1) {
+      led.visible = powered
+      led.opacity = 1
+      powerStart.current = null
+    } else invalidate()
+  })
   const inserting = phase === 'inserting'
   const animation = useRef({ elapsed: 0, stopMotor: null as null | (() => void) })
   useLayoutEffect(() => {
@@ -818,14 +914,16 @@ function Scene({
   }, [gl, phase, phone, drawerOpen, focus, outage])
   const card = useMemo(
     () =>
-      domino.power
-        ? bootScreen()
-        : secret
-          ? joeyCard()
-          : thought
-            ? thoughtCard(thought)
-            : null,
-    [secret, domino.power, thought],
+      asleep
+        ? sleepingPanel()
+        : domino.power
+          ? bootScreen()
+          : secret
+            ? joeyCard()
+            : thought
+              ? thoughtCard(thought)
+              : null,
+    [asleep, secret, domino.power, thought],
   )
   useEffect(() => () => card?.dispose(), [card])
   useLayoutEffect(() => {
@@ -833,23 +931,15 @@ function Scene({
     const { screen, code, wallpaper, editorMap } = monitors
     spill.color.set(swapped ? '#929bff' : '#fe8cc4')
     screen.color.set(
-      phase === 'off' && !outage && !asleep ? (late ? '#ffd4aa' : '#ffffff') : '#000000',
+      phase === 'off' && !outage ? (late ? '#ffd4aa' : '#ffffff') : '#000000',
     )
+    if (asleep) screen.color.multiplyScalar(0.018 + brightness * 0.31)
     const live =
       !outage &&
       focus !== 'usb' &&
       (domino.terminal || focus === 'zorin' || screenLayout === 'desktop')
     code.opacity = live ? 0 : 1
     code.color.set(live || outage ? '#000000' : late ? '#ffdab6' : '#ffffff')
-    led.color.set(
-      arcade || domino.power
-        ? '#409bff'
-        : phase === 'off'
-          ? '#293347'
-          : phase === 'starting' || inserting
-            ? '#328bff'
-            : '#8bdfff',
-    )
     screen.map =
       arcade?.texture ?? meter ?? card ?? (swapped ? editorMap : wallpaper.texture)
     code.map = folder ?? (focus === 'usb' || swapped ? wallpaper.texture : editorMap)
@@ -862,18 +952,16 @@ function Scene({
     }
   }, [
     arcade,
-    domino.power,
     domino.terminal,
     monitors,
     screenLayout,
     swapped,
     invalidate,
     phase,
-    led,
     reflect,
     card,
+    brightness,
     asleep,
-    inserting,
     spill,
     focus,
     folder,
@@ -914,6 +1002,7 @@ function Scene({
       reduce.removeEventListener('change', schedule)
     }
   }, [animateWallpaper, monitors, reduce, invalidate])
+  const burst = useRef<Burst | null>(null)
   function pick(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation()
     if (e.delta > 5 || phone !== 'docked' || outage) return
@@ -942,6 +1031,7 @@ function Scene({
       if (name === 'key') turnRoomKey()
       return
     }
+    if (extras.sparks && name && phase === 'off') burst.current?.(e.point)
     if (name === 'drawer' && phase === 'off') toggleDrawer()
     if (name === 'lamp') toggleLamp()
     if (name === 'ps5') playback.power()
@@ -966,6 +1056,23 @@ function Scene({
   }
   return (
     <>
+      {extras.sparks && <Sparks ref={burst} glow={m.glow} />}
+      {!domino.run &&
+        !focus &&
+        !outage &&
+        !drawerOpen &&
+        phone === 'docked' &&
+        phase === 'off' &&
+        !wearing && (
+          <SlidingMouse
+            root={m.root}
+            dirty={dirty}
+            moving={movingMouse}
+            onTap={playback.clickMouse}
+            burst={burst}
+            reduce={reduce}
+          />
+        )}
       {arcade && (
         <PlayablePad
           hardware={hardware}
@@ -975,11 +1082,7 @@ function Scene({
           watchVideo={watchVideo}
         />
       )}
-      <ContactShadows
-        desk={desk}
-        sliding={sliding}
-        shelf={away || sliding ? emptyShelf : shelf}
-      />
+      <ContactShadows desk={desk} shelf={away || sliding ? emptyShelf : shelf} />
       {movingProps && (
         <DominoMotion
           root={m.root}
@@ -1025,6 +1128,7 @@ function Scene({
           phase === 'off'
         }
         sliding={sliding}
+        movingMouse={movingMouse}
         input={input}
         dirty={dirty}
         typing={playback.typing}
@@ -1044,9 +1148,10 @@ function Scene({
         !domino.run &&
         !focus &&
         extras.mic.state !== 'live' && (
-          <Storm stage={stage} dirty={dirty} layers={roomLights} />
+          <Storm lightning={lightning} stage={stage} dirty={dirty} layers={roomLights} />
         )}
       <Air
+        lightning={lightning}
         fireflies={fireflies}
         rain={rain && !outage && phase === 'off' && phone === 'docked'}
         dustPosition={light.sprite.position}
@@ -1073,28 +1178,16 @@ function Scene({
         onTap={tapPhone}
       />
       {domino.power && (
-        <>
-          <sprite position={[-68, 23, -9]} scale={[10, 34, 1]}>
-            <spriteMaterial
-              map={m.glow}
-              color="#268bff"
-              transparent
-              opacity={0.78}
-              blending={T.AdditiveBlending}
-              depthWrite={false}
-            />
-          </sprite>
-          <sprite position={[-39.7, 6, -3]} scale={[11, 5, 1]}>
-            <spriteMaterial
-              map={m.glow}
-              color="#268bff"
-              transparent
-              opacity={0.68}
-              blending={T.AdditiveBlending}
-              depthWrite={false}
-            />
-          </sprite>
-        </>
+        <sprite position={[-39.7, 6, -3]} scale={[11, 5, 1]}>
+          <spriteMaterial
+            map={m.glow}
+            color="#268bff"
+            transparent
+            opacity={0.68}
+            blending={T.AdditiveBlending}
+            depthWrite={false}
+          />
+        </sprite>
       )}
       <Media playback={playback} glow={m.glow} outage={outage} />
       <pointLight
@@ -1127,7 +1220,6 @@ function Scene({
         color={new T.Color('#d1dff6')
           .lerp(new T.Color('#fff2d6'), brightness)
           .lerp(new T.Color('#ff9d4b'), golden)}
-        intensity={outage ? 0.035 : late ? 0.66 : 1.04 + 1.1 * brightness + 1.7 * golden}
         castShadow
         shadow-autoUpdate={false}
         shadow-needsUpdate
@@ -1920,7 +2012,7 @@ export function DeskViewer() {
               Drag to rotate <span />{' '}
               <span className="scroll">
                 Scroll to zoom
-                <span className="pan"> · Right-drag to pan</span>
+                <span className="pan"> · Drag white mouse</span>
               </span>
               <span className="pinch">Pinch to zoom</span>
             </div>

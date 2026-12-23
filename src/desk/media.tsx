@@ -126,36 +126,23 @@ export function Media({
     <>
       {!outage && notes && phase === 'off' && <Notes />}
       {phase !== 'off' && phase !== 'inserting' && <Film video={video} />}
-      {phase !== 'off' &&
+      {!outage &&
+        phase !== 'off' &&
         [-1, 1].map((s) => (
-          <group key={s}>
-            <sprite
-              position={[-68.2 + 2.7 * s, 36, -10.6 - 0.55 * s]}
-              scale={[6, 13, 1]}
-              raycast={() => {}}
-            >
-              <spriteMaterial
-                map={glow}
-                color="#347dff"
-                blending={T.AdditiveBlending}
-                opacity={0.88}
-                depthWrite={false}
-              />
-            </sprite>
-            <sprite
-              position={[-40.25 + 3 * s, 4.12, -7 - 0.54 * s]}
-              scale={[3.8, 4.6, 1]}
-              raycast={() => {}}
-            >
-              <spriteMaterial
-                map={glow}
-                color="#397cff"
-                blending={T.AdditiveBlending}
-                opacity={0.72}
-                depthWrite={false}
-              />
-            </sprite>
-          </group>
+          <sprite
+            key={s}
+            position={[-40.25 + 3 * s, 4.12, -7 - 0.54 * s]}
+            scale={[3.8, 4.6, 1]}
+            raycast={() => {}}
+          >
+            <spriteMaterial
+              map={glow}
+              color="#397cff"
+              blending={T.AdditiveBlending}
+              opacity={0.72}
+              depthWrite={false}
+            />
+          </sprite>
         ))}
     </>
   )

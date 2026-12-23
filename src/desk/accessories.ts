@@ -2,9 +2,8 @@ import * as T from 'three'
 import { black, group, lit, type Model, shell, solid, type XYZ } from './model'
 import { print } from './parts'
 import { glasses, nothingEar } from './shelf-items'
-import { surface } from './textures'
 
-export function microphone(m: Model) {
+export function microphone(m: Model, fabric?: T.Texture) {
   const p = group(m.root, -52, 13.4, -16)
   const steel = solid('#c6bac3', 0.21, 0.68)
   m.box(p, black, 0, 0, 0, 4, 0.7, 5, 0.3)
@@ -97,7 +96,7 @@ export function microphone(m: Model) {
   m.mesh(
     mic,
     new T.CapsuleGeometry(3.65, 4.24, 8, 32),
-    solid('#17161c', 0.97, 0, surface('felt')),
+    solid('#17161c', 0.97, 0, fabric),
     0,
     11,
     0,
@@ -120,7 +119,12 @@ export function microphone(m: Model) {
       m.rod(a, black, [0, 0.14, 4.72], [s * 1.18, -0.34, 2.25], 0.087)
     m.rod(a, shell, [0, 0.14, 4.72], [-1.42, -2.05, 3.15], 0.09)
   }
-  return { indicator, diode: mic.localToWorld(new T.Vector3(0, 5.42, 2.78)) }
+  return {
+    indicator,
+    orientation: mic.getWorldQuaternion(new T.Quaternion()),
+    pivot: mic.getWorldPosition(new T.Vector3()),
+    diode: mic.localToWorld(new T.Vector3(0, 5.42, 2.78)),
+  }
 }
 
 // A few personal effects give the shelf and the space beside the controller scale.

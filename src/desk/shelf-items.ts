@@ -157,10 +157,14 @@ export function nothingEar(m: Model) {
     // Keep a pickable surface on the raised lid as well as the tray.
     const lidTarget = m.box(lid, hit, 0, 0, 0.53, 6.32, 4.79, 0.93)
     target.name = lidTarget.name = 'earbuds'
+    const movingParts: T.Mesh[] = []
     base.traverse((part) => {
       part.castShadow = false
-      if (part instanceof T.Mesh && part.material !== hit) part.layers.set(1)
+      if (part instanceof T.Mesh && part.material !== hit) {
+        part.raycast = () => {}
+        movingParts.push(part)
+      }
     })
-    return { hinge, target, status }
+    return { hinge, target, status, movingParts }
   }
 }

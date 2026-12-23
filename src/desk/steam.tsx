@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as T from 'three'
+import { draft } from './airflow'
 import { coaster, coffeeHeight } from './coffee'
 import { effects } from './render'
 import { randomSequence } from './textures'
@@ -35,6 +36,7 @@ uniform mat4 projectionMatrix;
 uniform sampler3D field;
 uniform float time;
 uniform float heat;
+uniform float breeze;
 uniform vec3 tint;
 varying vec3 local;
 varying vec3 eye;
@@ -58,7 +60,7 @@ float vapor(vec3 p){
  vec3 roll=noiseAt(q*vec3(.29,.31,.29)+1.15*drift+vec3(3.,.22*t,-.09*t));
  vec3 curl=noiseAt(q*.54+1.6*roll+drift+vec3(.17*t,-.31*t,0.));
  vec3 detail=noiseAt(q*1.1+1.2*curl+roll);
- vec2 flow=p.xz-vec2(.082,-.022)*y+(1.1+5.*h)*drift.xz
+ vec2 flow=p.xz-vec2(.082+.09*breeze*h,-.022)*y+(1.1+5.*h)*drift.xz
    +(.68+3.45*h)*roll.xz+(.16+1.4*h)*curl.xz+.26*detail.xz;
  // A thin layer above the coffee separates into translucent folded sheets.
  // Each has a different orientation and a different rate of entrainment.
@@ -82,7 +84,10 @@ void main(){
  float span=min(length(eye-local),min(dist.x,min(dist.y,dist.z)));
  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
  // Short rays at the sides of the plume need fewer samples.
- float steps=min(60.,ceil(span*3.25));
+ // At desk-view distances the volume covers only a small patch of pixels.
+ // Keep full sampling density for close-ups and integrate the same ray length.
+ float density=mix(3.25,1.55,smoothstep(70.,190.,length(eye)));
+ float steps=min(60.,ceil(span*density));
  float stepSize=span/max(1.,steps);
  vec3 p=local+dir*stepSize*jitter;
  float sum=0.;
@@ -131,6 +136,7 @@ export function Steam({
       field: { value: flowField() },
       time: { value: 0 },
       heat: { value: 1 },
+      breeze: { value: 0 },
       tint: { value: new T.Color() },
     }),
     [],
@@ -186,6 +192,7 @@ export function Steam({
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     )
     if (!frustum.intersectsObject(mesh.current)) return
+    uniforms.breeze.value = draft(performance.now() / 1000)
     mesh.current.material.uniforms.time.value += Math.min(delta, 0.06)
     invalidate()
   })

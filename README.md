@@ -42,6 +42,11 @@ the light near the bulb. Automatic late-night lighting runs from midnight to
 An occasional outage lasts 4.4 seconds. Use **Restore power** or Escape to
 end it early. Reduced motion disables surprise outages and freezes the weather.
 
+Drag the white Xiaomi mouse across the mat. A quick flick lets it glide before
+friction stops it. The keyboard and wrist rest limit its travel. Tap the Fifine
+microphone to make it rock on its mount. Enable **Tap sparks** in Desk extras
+for gold sparks on taps. Reduced motion disables the glide, rocking and sparks.
+
 Tap the clear frames or choose **Developer Vision** in Desk extras to inspect
 the desk. Tap a marker or use the left and right arrows to browse eight objects,
 their 3D outlines and code excerpts. Drag and zoom as usual. Use the reset
@@ -210,9 +215,12 @@ worktop, Y pointing up and positive Z toward the chair.
   `pavilion.ts` builds the HP laptop, with keycaps and legends placed from the same layout.
 - `phone.ts` builds the handset, wallpaper and Glyph lights. `phone-view.tsx`
   handles the live screen, social links and motion relative to the stand.
-- `shelf.ts` contains the LG display, Z200 speakers and open seven-segment
+- `monitor.ts` models the LG panel, curved foot, hinge and rear connectors.
+  The display, reflections and video share the same panel dimensions.
+- `shelf.ts` contains the Z200 speakers and open seven-segment
   clock. Each digit has seven physical diffusers, driven by a 28-pixel texture
   that updates every minute for Tehran time or every second during a Pomodoro.
+  Both separator LEDs blink together, one second on and one second off.
   `reflections.ts` projects the current screen texture onto the lenses and wood.
 - `peripherals.ts` contains the keyboard, mouse and wrist rest. `accessories.ts`
   builds the microphone and cable. `shelf-items.ts` builds the glasses and earbuds.
@@ -256,9 +264,32 @@ Other candidates include a [seven-segment clock](https://sketchfab.com/3d-models
 and a [1955 Chevrolet school bus](https://sketchfab.com/3d-models/chevrolet-6700-school-bus-1955-cc331aa446024d7bb61166efecffdd20).
 These are reference links only. The working clock and miniature bus remain custom meshes.
 
+### Daylight and surface maps
+
+The window pattern follows the Tehran sun. Passing clouds soften it during
+daylight. Rain replaces it with moving reflections that brighten with lightning.
+The GPU scrolls three layers of droplets at different speeds on every
+display frame, targeting 60 fps on 60 Hz displays. The desk and wall share
+one streak texture. Reduced motion freezes cloud and rain movement and
+disables lightning flashes.
+
+The back wall uses the supplied 695 × 927 sample in `public/desk-wallpaper.png`.
+The full image spans the wall height and keeps its aspect ratio. The texture
+continues past the sides of the front view for wider camera angles.
+A mild sharpening filter preserves contrast when you zoom in.
+The mug uses the plaster map for subtle variations in the glaze.
+
+The site serves prebuilt WebP maps for wood, fabric, plaster and brushed metal.
+To regenerate them, install Pillow and ModernGL in a Python environment with EGL
+and run `python scripts/bake-grain.py /path/to/material-maker`. The script reads
+shader nodes from a [Material Maker checkout](https://github.com/RodZill4/material-maker/tree/8ab66fa760e241a125cfcacf54a204778d349f51).
+The normal website build needs only the exported maps.
+
 ### Contact shadows
 
-The desk uses two baked grayscale maps for soft contact shadows. Daylight,
+The desk uses baked grayscale maps for soft contact shadows. The mouse
+has its own shadow plane that slides with the shell and returns to the
+static scene cache when it stops. Daylight,
 evening and the lamp are independent of these maps, so changing the lighting or screen
 art requires no new bake. After moving, adding or resizing objects, run
 
@@ -268,7 +299,8 @@ npm run bake:desk
 
 This runs `scripts/bake-desk.mjs` locally. It loads the same geometry through
 Vite and averages 192 projections of the objects across a hemisphere. Commit
-the resulting `public/desk-shadow.png` and `public/shelf-shadow.png` with the
+the resulting `desk-shadow.png`, `mouse-shadow.png`, `shelf-shadow.png` and
+`shelf-empty.png` in `public/` with the
 geometry changes. The mat and coaster each sample a crop of the desk map. If you resize the
 worktop, mat or riser, also adjust the projection bounds in the bake script and
 the receiver planes in `ContactShadows`. No Blender project is required.

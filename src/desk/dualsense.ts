@@ -48,7 +48,7 @@ function markButton(m: Model, cap: T.Mesh, button: T.Group, i: number, ink: T.Ma
   }
 }
 
-export function dualSense(m: Model, hardware: T.Group, led?: T.MeshBasicMaterial) {
+export function dualSense(m: Model, hardware: T.Group, led?: T.Color) {
   const pad = group(m.root)
   pad.name = 'controller'
   const ink = lit('#62667a')
@@ -65,7 +65,7 @@ export function dualSense(m: Model, hardware: T.Group, led?: T.MeshBasicMaterial
     const { x, y, z } = pivot.position
     geometry.translate(-x, -y, -z)
     if (material.name === 'DualSense_0') {
-      if (led) material.emissive = led.color
+      if (led) material.emissive = led
       else material.emissive.set('#409aff')
     } else if (!led) {
       material.emissiveMap = material.map

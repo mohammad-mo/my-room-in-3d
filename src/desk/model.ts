@@ -182,7 +182,8 @@ export class Model {
     this.root.traverse((m) => {
       if (!(m instanceof T.Mesh)) return
       m.geometry.dispose()
-      if (m.material.map) textures.add(m.material.map)
+      for (const map of [m.material.map, m.material.bumpMap, m.material.roughnessMap])
+        if (map) textures.add(map)
       m.material.dispose()
     })
     for (const map of textures) map.dispose()

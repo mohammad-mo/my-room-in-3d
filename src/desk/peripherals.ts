@@ -2,7 +2,7 @@ import * as T from 'three'
 import { hardwareParts } from './hardware'
 import { black, group, lit, type Model, solid, white, type XYZ } from './model'
 import { flexibleBox, patch, print } from './parts'
-import { paint } from './textures'
+import { paint, randomSequence } from './textures'
 
 export const doubleClickGap = 200
 
@@ -283,7 +283,25 @@ function mouse(m: Model) {
     seam(z) + 0.065 + (1.84 + 0.085 * z) * Math.sqrt(Math.max(0, 1 - r * r))
   // Two narrow strips at the wheel form the inner wall of the left button.
   // Keep the rear continuous and pin the rim to the lower shell.
-  const button = solid('#fcfcfb', 0.38, 0)
+  const button = solid('#fcfcfb', 0.47, 0)
+  // Fine handling marks change highlights without staining the plastic.
+  const scuffs = paint(512, 256, (c) => {
+    const random = randomSequence(491)
+    c.fillStyle = '#cecece'
+    c.fillRect(0, 0, 512, 256)
+    c.strokeStyle = '#ffffff'
+    c.lineWidth = 0.85
+    for (let i = 0; i < 160; i++) {
+      const x = random() * 512
+      const y = random() * 210
+      c.beginPath()
+      c.moveTo(x, y)
+      c.lineTo(x + 10 * (random() - 0.5), y + 3 + random() * 18)
+      c.stroke()
+    }
+  })
+  scuffs.colorSpace = T.NoColorSpace
+  button.roughnessMap = scuffs
   button.vertexColors = true
   const shell = patch(66, 22, (u, v) => {
     const r = Math.cos((v * Math.PI) / 2)

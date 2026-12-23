@@ -91,6 +91,7 @@ export function useDiscoveries(
   const [open, setOpen] = useState(false)
   const book = { open, setOpen }
   const [focus, setFocus] = useState<Focus>(null)
+  const [sparks, setSparks] = useState(false)
   const [file, setFile] = useState(0)
   const [vision, setVision] = useState<number | null>(null)
   const wearing = vision !== null
@@ -233,6 +234,8 @@ export function useDiscoveries(
     celebrate() {
       setFocus('home')
     },
+    sparks,
+    setSparks,
     arcade() {
       setFocus('arcade')
     },

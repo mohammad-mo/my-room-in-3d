@@ -314,47 +314,6 @@ export function editor() {
     })
   })
 }
-export function surface(kind: 'wood' | 'wall' | 'felt') {
-  const rand = randomSequence(91)
-  return paint(1024, 512, (c) => {
-    const pixels = c.createImageData(1024, 512)
-    for (let y = 0; y < 512; y++) {
-      let grain = 0
-      for (let x = 0; x < 1024; x++) {
-        const i = (y * 1024 + x) * 4
-        const v =
-          y + 4 * Math.sin(x * 0.007 + y * 0.027) + 1.4 * Math.sin(0.014 * x + 0.056 * y)
-        grain = grain * 0.92 + (rand() - 0.5) * 10
-        const noise =
-          kind === 'wood'
-            ? Math.sin(v * 0.68) * 6 +
-              Math.sin(v * 0.17) * 5 +
-              Math.sin(v * 2) * 4 +
-              grain * 0.7 +
-              rand() * 10
-            : kind === 'felt'
-              ? rand() * 148 - 65
-              : rand() * 32
-        pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = 218 + noise
-        pixels.data[i + 3] = 255
-      }
-    }
-    c.putImageData(pixels, 0, 0)
-    if (kind === 'felt') {
-      for (let i = 0; i < 42000; i++) {
-        const x = rand() * 1024,
-          y = rand() * 512,
-          a = rand() * Math.PI
-        c.strokeStyle = i % 2 ? '#73676255' : '#f6eadb95'
-        c.beginPath()
-        c.moveTo(x, y)
-        c.lineTo(x + Math.sin(a) * 5, y + Math.cos(a) * 5)
-        c.stroke()
-      }
-    }
-  })
-}
-
 export function halo() {
   return paint(256, 256, (c) => {
     const g = c.createRadialGradient(128, 128, 0, 128, 128, 128)

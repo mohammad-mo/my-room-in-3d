@@ -35,7 +35,9 @@ function bake(name, level, left, back, width, depth, scale) {
   const triangles = []
   // Skip the receiver itself and sub-millimetre trim.
   for (const mesh of m.root.children) {
-    if (!mesh.castShadow) continue
+    // The mouse has its own moving contact patch, never a fixed silhouette.
+    if (!mesh.castShadow || (mesh.name === 'mouse') !== (name === 'mouse-shadow'))
+      continue
     const g = mesh.geometry
     const a = (g.index ? g.toNonIndexed() : g).attributes.position.array
     for (let i = 0; i < a.length; i += 9) {
@@ -103,6 +105,7 @@ function bake(name, level, left, back, width, depth, scale) {
   fs.writeFileSync(`public/${name}.png`, data)
   console.log(`Baked ${name}.png (${w} × ${h})`)
 }
+bake('mouse-shadow', 0.4, 20, 6.3, 14, 20, 16)
 bake('desk-shadow', 0, -80, -40, 160, 80, 8)
 bake('shelf-shadow', 13, -56, -38.5, 106, 23, 10)
 for (const part of m.root.children) {
