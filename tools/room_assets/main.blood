@@ -1,0 +1,52 @@
+namespace room_assets
+
+// GLB 2.0 starts with a 12-byte header and an 8-byte JSON chunk header.
+priv fn json_length(data: [u8]) -> Option<u64> {
+    if data.len() < 20 || std.bytes.load_u32_le(data, 0) != 0x46546c67 ||
+        std.bytes.load_u32_le(data, 4) != 2 ||
+        std.bytes.load_u32_le(data, 8).to_u64() != data.len() ||
+        std.bytes.load_u32_le(data, 16) != 0x4e4f534a {
+        return .None
+    }
+    let size = std.bytes.load_u32_le(data, 12).to_u64()
+    if size == 0 || size % 4 != 0 || size > data.len() - 20 { return .None }
+    .Some(size)
+}
+
+priv fn count_items(doc: std.json.Cursor, key: str) -> u64 fails { std.json.Bad } {
+    let items = doc.field(key)?
+    let count: u64 = 0
+    while items.next_elem()?.is_some() { count += 1 }
+    count
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.json.Bad } {
+    for name in ["room", "desk-hardware", "tvarhand"] {
+        let path = "../../public/$name.glb"
+        std.sys.Stdio.write_out("$name.glb  ")?
+        let data = std.sys.Fs.read(path)?
+        let .Some(size) = json_length(data) else {
+            std.sys.Stdio.eprintln("Invalid GLB header or JSON chunk")
+            return 1
+        }
+        let doc = std.json.Cursor.new(data[20..20 + size])
+        let meshes = count_items(doc, "meshes")?
+        let nodes = count_items(doc, "nodes")?
+        std.sys.Stdio.write_out("${data.len()} bytes  $meshes meshes  $nodes nodes\n")?
+        if meshes == 0 || nodes == 0 { return 1 }
+    }
+    0
+}
+
+test "reject short or oversized chunks" {
+    assert json_length("glTF").is_none()
+    let data = std.bytes.of_str("glTF\x02\x00\x00\x00\x18\x00\x00\x00\x04\x00\x00\x00JSON{}  ")
+    assert json_length(data) == .Some(4)
+    data.put_u32_le(12, 8)
+    assert json_length(data).is_none()
+}
+
+test "count top-level meshes only" {
+    let doc = std.json.Cursor.new(r#"{"meshes":[{},{"primitives":[{},{}]}]}"#)
+    assert count_items(doc, "meshes")? == 2
+}

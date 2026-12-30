@@ -1,0 +1,6 @@
+Package {
+    name: "desk_baker"
+    version: "0.1.0"
+    entry: "desk_baker.main"
+    toolchain: "0.0.28"
+}

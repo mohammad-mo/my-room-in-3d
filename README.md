@@ -22,6 +22,24 @@ npm run build
 npm run preview
 ```
 
+## Inspect the 3D models with Blood
+
+The optional [Blood](https://github.com/anomalyco/blood) package in
+`tools/room_assets` pins compiler 0.0.28. The website builds and runs without it.
+On Linux with Clang 16+ or on supported macOS systems, run from the project root:
+
+```bash
+curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.28
+export PATH="$HOME/.blood/bin:$PATH"
+npm run blood:check
+npm run blood:assets
+```
+
+The first npm command checks, lints and tests all three Blood packages. The second reports bytes,
+meshes and nodes for `room.glb`, `desk-hardware.glb` and `tvarhand.glb` in
+`public/`. It checks GLB 2.0 headers, JSON chunk bounds and nonempty mesh and
+node arrays. It doesn't decode geometry or modify the models.
+
 ## Explore the desk
 
 On a trackpad or mouse, left-drag to rotate and right-drag to pan. Shift and
@@ -268,10 +286,14 @@ These are reference links only. The working clock and miniature bus remain custo
 
 The window pattern follows the Tehran sun. Passing clouds soften it during
 daylight. Rain replaces it with moving reflections that brighten with lightning.
-The GPU scrolls three layers of droplets at different speeds on every
-display frame, targeting 60 fps on 60 Hz displays. The desk and wall share
-one streak texture. Reduced motion freezes cloud and rain movement and
-disables lightning flashes.
+In **Desk extras → Rainy evening**, Blood simulates droplets on the off-camera
+window at 30 Hz. Moving drops collect smaller ones and leave fading trails.
+The shader projects their light onto the wall and worktop. Reduced motion freezes cloud
+and rain movement and disables lightning flashes.
+
+The browser loads `public/rain.wasm` only when rain is active. To rebuild
+it after editing `tools/rain/main.blood`, run `npm run build:rain` with Blood
+0.0.28 and the wasm32 toolchain installed.
 
 The back wall uses the supplied 695 × 927 sample in `public/desk-wallpaper.png`.
 The full image spans the wall height and keeps its aspect ratio. The texture
@@ -297,9 +319,22 @@ art requires no new bake. After moving, adding or resizing objects, run
 npm run bake:desk
 ```
 
-This runs `scripts/bake-desk.mjs` locally. It loads the same geometry through
-Vite and averages 192 projections of the objects across a hemisphere. Commit
-the resulting `desk-shadow.png`, `mouse-shadow.png`, `shelf-shadow.png` and
+Rebaking requires [Blood 0.0.28](#inspect-the-3d-models-with-blood).
+`scripts/bake-desk.mjs` loads the workstation through Vite and passes triangles
+to the native `tools/desk_baker` executable. Blood samples ambient light from
+384 directions, counts blocked rays and filters the result into contact shadows.
+Blood splits the directions across up to eight workers and combines their integer
+hit counts before filtering, so the result is independent of CPU count.
+For a quick preview use `BAKE_SAMPLES=64 npm run bake:desk`. The previous
+baker used 192 samples. Run the default bake again before committing.
+Blood also integrates diffuse light from the worktop and monitor into
+`desk-light.png`. Its red, green and blue channels encode daylight bounce,
+monitor spill and lamp bounce. The shader blends these with soft window light
+and the live lights. The top half covers the wall and the bottom covers the desk.
+If you move the monitor or lamp, update their dimensions and positions in
+`tools/desk_baker/lighting.blood` before baking. Use **Desk extras → Golden hour**
+to preview sunset. The script waits for all five maps before writing PNGs. Commit
+the resulting `desk-light.png`, `desk-shadow.png`, `mouse-shadow.png`, `shelf-shadow.png` and
 `shelf-empty.png` in `public/` with the
 geometry changes. The mat and coaster each sample a crop of the desk map. If you resize the
 worktop, mat or riser, also adjust the projection bounds in the bake script and

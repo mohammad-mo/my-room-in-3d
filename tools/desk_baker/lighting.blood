@@ -1,0 +1,61 @@
+namespace desk_baker
+
+// Differential form factor between two diffuse patches, in centimetres.
+priv fn transfer(dx: f64, dy: f64, dz: f64, cos_a_dist: f64, cos_b_dist: f64, area: f64) -> f64 {
+    let d2 = dx * dx + dy * dy + dz * dz
+    area * cos_a_dist * cos_b_dist / (3.14159265 * d2 * d2)
+}
+
+priv fn channel(value: f64) -> u8 {
+    (255.0 * std.num.clamp(value, 0.0, 1.0) + 0.5).to_u64().to_u8()
+}
+
+// Top half: wall. Bottom half: desk. Each channel is independently dimmable.
+// Sample 40 x 20 patches of the worktop using the actual baked sky visibility.
+priv fn lighting(visibility: [u8]) -> Vec<u8> {
+    let pixels = Vec.with_capacity<u8>(256 * 256 * 4)
+    for row in 0..256u64 {
+        let wall = row < 128
+        let y = if wall { 124.375 - row.to_f64() * 1.25 } else { 0.0 }
+        let z = if wall { -45.0 } else { (row.to_f64() - 127.5) * 0.625 - 40.0 }
+        for col in 0..256u64 {
+            let x = (col.to_f64() - 127.5) * (if wall { 1.25 } else { 0.625 })
+            let sky = 0.0
+            let lamp = 0.0
+            if wall && y > 0.0 {
+                for i in 0..800u64 {
+                    let px = (i % 40).to_f64() * 4.0 - 78.0
+                    let pz = (i / 40).to_f64() * 4.0 - 38.0
+                    let weight = transfer(x - px, y, z - pz, y, pz - z, 16.0) * visibility[i].to_f64() / 255.0
+                    let lx = px - 72.6
+                    let lz = pz + 23.8
+                    let d2 = lx * lx + lz * lz + 36.7 * 36.7
+                    sky += weight
+                    lamp += weight * 36.7 * 3800.0 / (d2 * std.f64.sqrt(d2))
+                }
+            }
+            // Approximate the panel and rear bias lighting as a two-sided area light.
+            let panel = 0.0
+            if wall || z > -27.35 {
+                for i in 0..112u64 {
+                    let px = (i % 14).to_f64() * 5.0 - 35.5
+                    let py = (i / 14).to_f64() * 3.5 + 26.75
+                    let depth = if wall { 17.65 } else { z + 27.35 }
+                    panel += transfer(x - px, y - py, depth, depth, if wall { depth } else { py }, 17.5)
+                }
+            }
+            pixels.push(channel(sky * 2.5))
+            pixels.push(channel(panel * (if wall { 1.6 } else { 5.0 })))
+            pixels.push(channel(lamp * 2.5))
+            pixels.push(255)
+        }
+    }
+    move pixels
+}
+
+test "diffuse transfer falls with distance" {
+    let near = transfer(0.0, 0.0, 10.0, 10.0, 10.0, 1.0)
+    assert near > 0.0
+    assert near == 4.0 * transfer(0.0, 0.0, 20.0, 20.0, 20.0, 1.0)
+    assert channel(1.3) == 255
+}

@@ -11,6 +11,9 @@
     "preview": "vite preview",
     "check": "biome check . && tsc --noEmit",
     "format": "biome format --write .",
+    "blood:assets": "cd tools/room_assets && blood run",
+    "blood:check": "cd tools/room_assets && blood check && blood lint && blood test && cd ../desk_baker && blood check && blood lint && blood test && cd ../rain && blood check && blood lint && blood test",
+    "build:rain": "cd tools/rain && blood build --release --target wasm32 --emit cdylib -o ../../public/rain.wasm",
     "bake:desk": "node scripts/bake-desk.mjs"
   },
   "engines": {

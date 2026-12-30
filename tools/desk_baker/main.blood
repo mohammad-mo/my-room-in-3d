@@ -1,0 +1,148 @@
+namespace desk_baker
+
+// Vertex triples arrive in receiver pixel coordinates (x, y, height).
+priv fn raster(mut mask: Vec<u8>, w: u64, h: u64, ax: f64, ay: f64, bx: f64, by: f64, cx: f64, cy: f64) {
+    if (ax < 0.0 && bx < 0.0 && cx < 0.0) ||
+        (ax >= w.to_f64() && bx >= w.to_f64() && cx >= w.to_f64()) { return }
+    let low = std.num.max(0.0, std.f64.ceil(std.num.min(ay, std.num.min(by, cy))))
+    let high = std.num.min(h.to_f64() - 1.0, std.f64.floor(std.num.max(ay, std.num.max(by, cy))))
+    if low > high { return }
+    for row in low.to_u64()..=high.to_u64() {
+        let y = row.to_f64()
+        let ab = (ay > y) != (by > y)
+        let bc = (by > y) != (cy > y)
+        if !ab && !bc { continue }
+        // Only intersect edges crossing this scan line, avoiding horizontal divisions.
+        let ac = if ab && bc { 0.0 } else { ax + (cx - ax) * (y - ay) / (cy - ay) }
+        let a = if ab { ax + (bx - ax) * (y - ay) / (by - ay) } else { ac }
+        let b = if bc { bx + (cx - bx) * (y - by) / (cy - by) } else { ac }
+        let left = std.num.max(0.0, std.f64.ceil(std.num.min(a, b)))
+        let right = std.num.min(w.to_f64() - 1.0, std.f64.floor(std.num.max(a, b)))
+        if left > right { continue }
+        for x in left.to_u64()..=right.to_u64() {
+            mask[row * w + x] = 1
+        }
+    }
+}
+
+priv fn trace(points: [f64], w: u64, h: u64, samples: u64, first: u64, step: u64) -> Vec<u16> {
+    let mask = Vec.filled(w * h, 0u8)
+    let hits = Vec.filled(w * h, 0u16)
+    // Golden-angle spiral on a cosine-weighted hemisphere. Each ray can
+    // be occluded at most once, even when multiple objects overlap.
+    let n = first
+    while n < samples {
+        let t = n.to_f64() + 0.5
+        let r = std.f64.sqrt(t / (samples.to_f64() - t))
+        let dx = std.f64.cos(n.to_f64() * 2.39996323) * r
+        let dy = std.f64.sin(n.to_f64() * 2.39996323) * r
+        for triangle in 0..(points.len() / 9) {
+            let i = triangle * 9
+            raster(mut mask, w, h,
+                points[i] + dx * points[i+2], points[i+1] + dy * points[i+2],
+                points[i+3] + dx * points[i+5], points[i+4] + dy * points[i+5],
+                points[i+6] + dx * points[i+8], points[i+7] + dy * points[i+8])
+        }
+        for i in 0..mask.len() {
+            hits[i] += mask[i].to_u16()
+            mask[i] = 0
+        }
+        n += step
+    }
+    move hits
+}
+
+priv fn bake(points: [f64], w: u64, h: u64, samples: u64) -> Vec<u8> needs { std.tasks.Tasks } {
+    // Interleave directions to balance short and grazing rays. Limit scratch
+    // storage to ~32 MiB for normal maps and avoid excess tasks for previews.
+    let hits = {
+        let limit = std.num.max(1u64, 11000000u64 / (w*h))
+        let workers = std.num.min(std.num.min(limit, samples), std.num.min(8u64, std.tasks.Tasks.width()))
+        let starts = Vec.new<u64>()
+        for i in 0..workers { starts.push(i) }
+        let parts = std.tasks.par_map(starts) { first =>
+            trace(points, w, h, samples, first, workers)
+        }
+        let result = parts.pop() ?? []
+        for part in parts {
+            for i in 0..result.len() { result[i] += part[i] }
+        }
+        move result
+    }
+    let mask = Vec.filled(w * h, 0u8)
+
+    // Keep dense contact edges sharp and smooth the softer penumbra.
+    for y in 0..h {
+        for x in 0..w {
+            let i = y * w + x
+            let radius = if hits[i].to_u64() * 100 > samples * 55 { 1u64 } else { 3u64 }
+            let total = 0u64
+            let count = 0u64
+            for j in (std.num.max(y, radius) - radius)..std.num.min(h, y + radius + 1) {
+                for k in (std.num.max(x, radius) - radius)..std.num.min(w, x + radius + 1) {
+                    total += hits[j * w + k].to_u64()
+                    count += 1
+                }
+            }
+            let ao = total.to_f64() / (count * samples).to_f64()
+            mask[i] = (255.0 * std.num.min(0.97, std.f64.pow(ao, 1.25)) + 0.5).to_u64().to_u8()
+        }
+    }
+    move mask
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let input = std.sys.Stdio.read_all_bytes(268435456)?
+    let data = input.view_of()
+    let args = std.os.args()
+    if args.len() == 1 && args[0] == "--lighting" {
+        if data.len() != 800 { return 1 }
+        std.sys.Stdio.write_out(lighting(data))?
+        return 0
+    }
+    if data.len() < 48 || (data.len() - 12) % 36 != 0 { return 1 }
+    let w = std.bytes.load_u32_le(data, 0).to_u64()
+    let h = std.bytes.load_u32_le(data, 4).to_u64()
+    let samples = std.bytes.load_u32_le(data, 8).to_u64()
+    if w * h == 0 || w * h > 16777216 || samples == 0 || samples > 4096 { return 1 }
+    let points = Vec.with_capacity<f64>((data.len() - 12) / 4)
+    for i in 0..((data.len() - 12) / 4) {
+        let value = std.f32.from_bits(std.bytes.load_u32_le(data, 12 + i * 4)).to_f64()
+        if !(value >= -1000000.0 && value <= 1000000.0) { return 1 }
+        points.push(value)
+    }
+    let pixels = provide { std.tasks.PoolTasks } { bake(points, w, h, samples) }
+    std.sys.Stdio.write_out(pixels)?
+    0
+}
+
+test "clip a triangle to both sides of the map" {
+    let mask = Vec.filled(6, 0u8)
+    raster(mut mask, 3, 2, -2.0, 0.0, 4.0, 0.0, 1.0, 2.0)
+    assert mask == [1u8, 1, 1, 1, 1, 1]
+}
+
+test "horizontal triangles cast no shadow" {
+    let mask = Vec.filled(6, 0u8)
+    raster(mut mask, 3, 2, 0.0, 1.0, 2.0, 1.0, 3.0, 1.0)
+    assert mask == Vec.filled(6, 0u8)
+}
+
+test "fully covered and empty receivers" {
+    let points: Vec<f64> = [-3.0, -3.0, 0.0, 10.0, -3.0, 0.0, -3.0, 10.0, 0.0]
+    provide { std.tasks.PoolTasks } {
+        assert bake(points, 2, 2, 8) == [247u8, 247, 247, 247]
+        assert bake([], 2, 2, 8) == [0u8, 0, 0, 0]
+    }
+}
+
+test "interleaved rays preserve all hits for uneven sample counts" {
+    let points: Vec<f64> = [0.0,0.0,1.0, 4.0,0.0,2.0, 0.0,4.0,1.0]
+    let reference = trace(points, 4, 4, 13, 0, 1)
+    let sum = Vec.filled(16, 0u16)
+    for first in 0..4u64 {
+        let part = trace(points, 4, 4, 13, first, 4)
+        for i in 0..16u64 { sum[i] += part[i] }
+    }
+    assert sum == reference
+}

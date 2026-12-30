@@ -1,0 +1,6 @@
+Package {
+    name: "room_assets"
+    version: "0.1.0"
+    entry: "room_assets.main"
+    toolchain: "0.0.28"
+}

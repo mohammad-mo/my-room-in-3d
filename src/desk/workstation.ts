@@ -82,7 +82,7 @@ function phoneStand(m: Model) {
 }
 
 type Surfaces = Record<
-  'grain' | 'weave' | 'plaster' | 'brushed' | 'wallPhoto' | 'mouseShadow',
+  'grain' | 'weave' | 'plaster' | 'brushed' | 'wallPhoto' | 'mouseShadow' | 'lightAtlas',
   T.Texture
 >
 
@@ -287,7 +287,7 @@ export function workstation(
   const prepareInput = keyboard(m, hardware)
   const { lens, attachLid } = smallObjects(m)
   const reflect = reflectDisplay(wood, lens, monitors.screen)
-  const windowSun = windowShadows(wall, wood, felt)
+  const lighting = windowShadows(surfaces?.lightAtlas, wall, wood, felt)
   const ripple = coffeeMug(m, atlas, tile(surfaces?.plaster))
   // Keep the dial in cabinet coordinates while the case is batched.
   const knob = m.root.getObjectByName('volume')
@@ -519,7 +519,7 @@ export function workstation(
     ripple,
     light,
     wall,
-    windowSun,
+    lighting,
     led,
     padLight,
     dock,

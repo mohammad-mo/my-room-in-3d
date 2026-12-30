@@ -1,5 +1,11 @@
-import { OrbitControls, useGLTF, useTexture } from '@react-three/drei'
-import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
+import { OrbitControls, useGLTF } from '@react-three/drei'
+import {
+  Canvas,
+  type ThreeEvent,
+  useFrame,
+  useLoader,
+  useThree,
+} from '@react-three/fiber'
 import {
   ArrowUpRight,
   Box,
@@ -83,6 +89,24 @@ import '@fontsource-variable/dm-sans'
 import './viewer.css'
 import './extras.css'
 import { useSun } from './sunlight'
+
+// Load source images without eagerly uploading them. The 4K Blender atlas
+// is only read by a canvas for the mug print, and other maps use tiled clones.
+const deskTextures = [
+  '/desk-shadow.png',
+  '/shelf-shadow.png',
+  '/rdr2-cover.jpg',
+  '/wall-ink.webp',
+  '/bakedTexture3.jpg',
+  '/shelf-empty.png',
+  '/desk-grain.webp',
+  '/desk-weave.webp',
+  '/desk-plaster.webp',
+  '/desk-brushed.webp',
+  '/desk-wallpaper.png',
+  '/mouse-shadow.png',
+  '/desk-light.png',
+]
 
 // The moving cones and liquid share the room lights but redraw separately
 // from the cached desk during animation.
@@ -545,20 +569,8 @@ function Scene({
     brushed,
     wallPhoto,
     mouseShadow,
-  ] = useTexture([
-    '/desk-shadow.png',
-    '/shelf-shadow.png',
-    '/rdr2-cover.jpg',
-    '/wall-ink.webp',
-    '/bakedTexture3.jpg',
-    '/shelf-empty.png',
-    '/desk-grain.webp',
-    '/desk-weave.webp',
-    '/desk-plaster.webp',
-    '/desk-brushed.webp',
-    '/desk-wallpaper.png',
-    '/mouse-shadow.png',
-  ])
+    lightAtlas,
+  ] = useLoader(T.TextureLoader, deskTextures)
   const {
     m,
     knob,
@@ -577,7 +589,7 @@ function Scene({
     ripple,
     light,
     wall,
-    windowSun,
+    lighting,
     led,
     padLight,
     dock,
@@ -597,6 +609,7 @@ function Scene({
       brushed,
       wallPhoto,
       mouseShadow,
+      lightAtlas,
     })
   }, [
     hardware,
@@ -610,6 +623,7 @@ function Scene({
     brushed,
     wallPhoto,
     mouseShadow,
+    lightAtlas,
   ])
   const invalidate = useThree((s) => s.invalidate)
   const gl = useThree((s) => s.gl)
@@ -727,12 +741,37 @@ function Scene({
     [m, light],
   )
   const reduce = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)'), [])
+  const { windowSun, sources, panel } = lighting
+  const bulbOn = lamp && !domino.fault && !outage && !domino.power
+  const coolScreen = swapped || domino.power || playback.phase !== 'off'
+  useLayoutEffect(() => {
+    sources.set(golden, bulbOn ? (late ? 0.55 : 1) : 0, 0)
+    panel
+      .set(coolScreen ? '#527aff' : '#c455ff')
+      .multiplyScalar(
+        outage || asleep ? 0 : (1 - brightness * 0.93) * (late ? 0.42 : 0.88),
+      )
+    dirty.current = true
+    invalidate()
+  }, [
+    sources,
+    panel,
+    bulbOn,
+    late,
+    golden,
+    coolScreen,
+    brightness,
+    asleep,
+    outage,
+    invalidate,
+  ])
+
   // Passing clouds change illumination, not geometry. Reuse the shadow map
   // and refresh the cached room only when the light level actually changes.
   useLayoutEffect(() => {
     const sun = sunLight.current
     if (!sun) return
-    const base = outage ? 0.035 : late ? 0.66 : 1.04 + 1.1 * brightness + 1.7 * golden
+    const base = outage ? 0.035 : late ? 0.36 : 0.55 + 2.45 * brightness + 1.85 * golden
     const daylight = outage || late || rain ? 0 : Math.min(1, brightness + golden)
     let timer: number | undefined
     let previous = -1
@@ -743,8 +782,8 @@ function Scene({
       const cover = daylight * cloud
       if (Math.abs(cover - previous) < 0.012) return
       previous = cover
-      windowSun.set(sunX / 168, 0.88 - golden * 0.56, daylight * (1 - cover * 0.83))
-      sun.intensity = base * (1 - cover * 0.32)
+      windowSun.set(sunX / 168, 1.02 - golden * 0.46, daylight * (1 - cover * 0.36))
+      sun.intensity = base * (1 - cover * 0.23)
       dirty.current = true
       invalidate()
     }
@@ -1155,7 +1194,11 @@ function Scene({
         fireflies={fireflies}
         rain={rain && !outage && phase === 'off' && phone === 'docked'}
         dustPosition={light.sprite.position}
-        dust={lamp && phase === 'off' && phone === 'docked'}
+        sun={windowSun}
+        sunlight={
+          !rain && !outage && brightness > 0.3 && phase === 'off' && phone === 'docked'
+        }
+        dust={bulbOn && phase === 'off' && phone === 'docked'}
         glow={m.glow}
       />
       <Paper extras={extras} />
@@ -1193,9 +1236,9 @@ function Scene({
       <pointLight
         layers={roomLights}
         position={[-3, 32, -17]}
-        color={swapped || domino.power || phase !== 'off' ? '#929bff' : '#fe8cc4'}
-        intensity={outage || asleep ? 0 : (920 - brightness * 540) * (late ? 0.6 : 1)}
-        distance={53}
+        color={coolScreen ? '#729aff' : '#ff81ab'}
+        intensity={outage || asleep ? 0 : (1850 - brightness * 1500) * (late ? 0.6 : 1)}
+        distance={74}
       />
       <pointLight
         layers={roomLights}
@@ -1207,9 +1250,11 @@ function Scene({
       <hemisphereLight
         layers={roomLights}
         args={[
-          new T.Color('#c3d6e8').lerp(new T.Color('#fff9f0'), brightness),
-          new T.Color('#a69b91').lerp(new T.Color('#e1e2f5'), brightness),
-          outage ? 0.044 : late ? 0.56 : 0.88 + 1.22 * brightness,
+          new T.Color('#83a8ff')
+            .lerp(new T.Color('#e3edff'), brightness)
+            .lerp(new T.Color('#f7b4cb'), golden),
+          new T.Color('#735c87').lerp(new T.Color('#ffcea3'), brightness),
+          outage ? 0.044 : late ? 0.48 : 0.69 + 1.03 * brightness,
         ]}
       />
       <directionalLight
@@ -1217,9 +1262,9 @@ function Scene({
         ref={sunLight}
         position-y={120}
         position-z={54}
-        color={new T.Color('#d1dff6')
+        color={new T.Color('#92adff')
           .lerp(new T.Color('#fff2d6'), brightness)
-          .lerp(new T.Color('#ff9d4b'), golden)}
+          .lerp(new T.Color('#ff893e'), golden)}
         castShadow
         shadow-autoUpdate={false}
         shadow-needsUpdate
@@ -1235,7 +1280,7 @@ function Scene({
       />
       <Lamp
         light={light}
-        on={lamp && !domino.fault && !outage && !domino.power}
+        on={bulbOn}
         late={late}
         outage={outage}
         fault={domino.fault ?? fault}
@@ -1318,6 +1363,10 @@ function earAction(open: boolean) {
 }
 
 export function DeskViewer() {
+  // Start images alongside the GLBs, only when this route is opened.
+  useEffect(() => {
+    useLoader.preload(T.TextureLoader, deskTextures)
+  }, [])
   const [ready, setReady] = useState(false)
   const playback = usePlayback()
   const visit = useVisit(ready)

@@ -1,0 +1,81 @@
+namespace rain
+
+// Each bead stores x, y, radius and downward speed in height-map pixels.
+// Small beads stick until enough water accumulates to overcome adhesion.
+@export("rain_step")
+pub fn step(mut beads: [f64], mut field: [u8], dt: f64, wind: f64) {
+    if field.len() != 1024 * 256 { return }
+    for k in 0..field.len() {
+        let h = field[k]
+        if h > 0 {
+            field[k] = if h > 60 { h / 2 } else { h - 1 }
+        }
+    }
+    let count = beads.len() / 4
+    for n in 0..count {
+        let i = n * 4
+        let r = beads[i+2]
+        if r <= 0.0 { continue }
+        let v = beads[i+3]
+        if r >= 3.1 || v > 0.0 {
+            v += (std.num.min(125.0, (r - 2.4) * 43.0) - v) * dt * 3.0
+            v = std.num.max(0.0, v)
+            beads[i+1] -= v * dt
+            beads[i] += v * dt * (wind * 0.12 + 0.08 * std.f64.sin(beads[i+1] * 0.15 + n.to_f64()))
+            r -= v * dt * 0.004
+            for m in 0..count {
+                let j = m * 4
+                let other = beads[j+2]
+                if m == n || other <= 0.0 || other > r { continue }
+                let dx = beads[i] - beads[j]
+                let dy = beads[i+1] - beads[j+1]
+                if dx * dx + dy * dy < (r + other) * (r + other) {
+                    r = std.num.min(6.0, std.f64.sqrt(r * r + other * other))
+                    beads[j+2] = 0.0
+                }
+            }
+        } else {
+            r += dt * 0.065
+        }
+        beads[i+3] = v
+        beads[i+2] = if beads[i+1] < -r { 0.0 } else { r }
+    }
+
+    // Stamp rounded caps over the fading water left by earlier frames.
+    for n in 0..count {
+        let i = n * 4
+        // Limit the projected highlight independently of the water mass.
+        let r = std.num.min(1.45, beads[i+2] * 0.52)
+        if r <= 0.0 { continue }
+        let x = beads[i]
+        let y = beads[i+1]
+        let ry = r * (1.0 + beads[i+3] * 0.006)
+        for row in std.num.max(0.0, y - ry).to_u64()..std.num.clamp(y + ry + 1.0, 0.0, 256.0).to_u64() {
+            let dy = (row.to_f64() - y) / ry
+            for col in std.num.max(0.0, x - r).to_u64()..std.num.clamp(x + r + 1.0, 0.0, 1024.0).to_u64() {
+                let dx = (col.to_f64() - x) / r
+                let h = 1.0 - dx * dx - dy * dy
+                if h > 0.0 {
+                    let k = row * 1024 + col
+                    field[k] = std.num.max(field[k], (230.0 * std.f64.sqrt(h)).to_u8())
+                }
+            }
+        }
+    }
+}
+
+test "a sliding bead collects a smaller neighbour and leaves a trail" {
+    let drops = Vec.filled(8, 0.0f64)
+    drops[1] = 20.0
+    drops[2] = 4.0
+    drops[5] = 19.0
+    drops[6] = 2.0
+    let map = Vec.filled(1024 * 256, 0u8)
+    step(mut drops, mut map, 0.03, 0.0)
+    assert drops[2] > 4.0 && drops[6] == 0.0
+    assert drops[1] < 20.0
+    assert map[20 * 1024 + 2] == 0
+    drops[2] = 0.0
+    step(mut drops, mut map, 0.03, 0.0)
+    assert map[20 * 1024] > 0 && map[20 * 1024] < 120
+}

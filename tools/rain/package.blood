@@ -1,0 +1,6 @@
+Package {
+    name: "rain"
+    version: "0.1.0"
+    ffi: Ffi { symbols: ["rain_step"] }
+    toolchain: "0.0.28"
+}
